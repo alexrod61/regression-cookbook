@@ -2480,15 +2480,27 @@ print(f"Macro F1-score: {f1:.3f}")
 
 :::
 
-On the train set, the model achieves an overall accuracy of about **`r 100.0*round(overall_accuracy, 3)`%**. On average, the model correctly identifies **`r 100.0*round(macro_recall, 3)`%** of instances for each transport mode, which means that the macro recall is **`r 100.0*round(macro_recall, 3)`%**. Macro recall is relatively low, which suggests that the model is biased towards the majority classes, even though the overall accuracy is good. The **macro F1-score** is the unweighted mean of the per-class F1-scores, where the F1-score of class $k$ is the harmonic mean of that class's precision and recall,
+On the train set, the model achieves an overall accuracy of about **`r 100.0*round(overall_accuracy, 3)`%**. Across the four transport modes, the average proportion of correctly classified observations within each category is **`r 100.0*round(macro_recall, 3)`%**, which is the macro recall. The relatively low macro recall compared to the overall accuracy suggests that the model performs unevenly across the response categories.
+
+The **macro F1-score** is the unweighted mean of the per-class F1-scores, where the F1-score of class $k$ is the harmonic mean of that class's precision and recall,
 
 $$
 F_{1,k} = \frac{2 \cdot \text{precision}_k \cdot \text{recall}_k}{\text{precision}_k + \text{recall}_k},
 \qquad
-\text{macro } F_1 = \frac{1}{K} \sum_{k=1}^{K} F_{1,k},
+\text{macro } F_1 = \frac{1}{m} \sum_{k=0}^{m-1} F_{1,k}.
 $$
 
-so that each transport mode contributes equally regardless of how many observations it contains, and a class scores well only when the model identifies most of its members and is not overly liberal in assigning that label. The macro F1-score is **`r 100.0*round(macro_f1, 3)`%**, indicating a moderate balance of precision and recall on average across the four transport modes. As each per-class F1-score lies between that class's precision and recall, the macro F1-score exceeds the macro recall precisely to the extent that precision exceeds recall within some individual classes, so comparing the two values indicates the model's difficulty with the less frequent transport modes, which are `Bicycle` and `Walking`. For example, all true `Bicycle` observations in the train set are misclassified, while classifications for all true `Public_Transit` and `Car` observations are split between `Public_Transit` and `Car` without ever assigning `Bicycle` or `Walking` labels to these observations.
+Equivalently, the per-class F1-score can be expressed as
+
+$$
+F_{1,k} = \frac{2TP_k}{2TP_k + FP_k + FN_k},
+$$
+
+where $TP_k$, $FP_k$, and $FN_k$ denote the numbers of true positives, false positives, and false negatives for category $k$, respectively. If a category is observed but never predicted, its F1-score is zero, even though its precision is undefined.
+
+Each transport mode therefore contributes equally to the macro F1-score regardless of how many observations it contains. The macro F1-score is **`r 100.0*round(macro_f1, 3)`%**.
+
+Examining the confusion matrix reveals that the model has particular difficulty classifying the less frequent transport modes, `Bicycle` and `Walking`. For example, all true `Bicycle` observations in the train set are misclassified, and only 3 of the 17 true `Walking` observations are correctly classified. In contrast, the model correctly classifies a much larger proportion of observations belonging to `Car` and `Public_Transit`.
 
 ::: {.Heads-up}
 :::: {.Heads-up-header}
@@ -2500,9 +2512,8 @@ Multinomial Logistic regression naturally estimates a **conditional probability 
 The rule used throughout this chapter is the **highest fitted probability**: commuter $i$ is assigned to the category attaining the largest $\hat{p}_{i,j}$, that is
 
 $$
-\hat{y}_i = \underset{j}{\operatorname{arg\,max}} \; \hat{p}_{i,j}.
+\hat{y}_i = \underset{j \in \{0,\ldots,m-1\}}{\operatorname{arg\,max}} \; \hat{p}_{i,j}.
 $$
-
 This rule is a **modelling choice rather than an intrinsic property** of Multinomial Logistic regression. It implicitly treats every type of misclassification as equally costly, which is rarely true in practice, since the consequences of predicting `Car` for a commuter who actually walks need not match the consequences of the reverse error.
 
 The choice also interacts with **class imbalance**. A minority category can carry a non-trivial fitted probability for many commuters and still never attain the maximum for any of them, in which case it is never predicted, its recall is zero, and its precision is undefined. This is exactly the pattern observed for `Bicycle` above, and it reflects the decision rule as much as it reflects the fitted model.
@@ -2511,7 +2522,7 @@ Consequently, the accuracy, macro recall and macro F1-scores reported in this se
 ::::
 :::
 
-In summary, the model performs well overall but it is biased towards the majority classes. It often fails to classify less frequent transport modes, which is why macro recall is relatively low. Overall accuracy alone would overestimate the model’s effectiveness in prediction across all four categories of transport mode. 
+In summary, the model achieves a relatively high overall accuracy on the train set but performs substantially better when classifying the majority categories than the minority categories. It often fails to classify less frequent transport modes, which is reflected in the relatively low macro recall. Overall accuracy alone therefore provides an incomplete assessment of classification performance across all four transport modes. 
 
 
 ### Practical Model Adequacy {#sec-practical-adequacy}
@@ -2528,11 +2539,11 @@ The following table brings these pieces together.
 
 | **Diagnostic question** | **What we found in the training data** | **Implication for the model** |
 |:---:|:---:|:---:|
-| **Convergence and separation** | The MLE converged; the coefficient estimates and model-based standard errors are finite; the fitted probabilities remain strictly inside $(0,1)$; and there is no complete or quasi-complete separation. | There is no obvious evidence of complete or quasi-complete separation in this model. The fitted coefficients, standard errors, and fitted probability scores are therefore numerically interpretable. |
-| **Likelihood-based measures** | The likelihood-ratio statistic for the fitted model with four regressors is $G^2=$`r round(lr_stat, 4)` with $p<0.001$, and McFadden's $R^2$ is `r round(mcfadden_r2, 4)` | There is sufficient evidence that the model is correctly specified in comparison to the null model, and the four regressors together explain a substantial share of variance in `transport_mode` on the log-likelihood scale. |
-| **Classification-based measures** | The overall accuracy is `r 100.0*round(overall_accuracy, 3)`\%. The maco recall is `r 100.0*round(macro_recall, 3)`\%. The macro F1-score is `r 100.0*round(macro_f1, 3)`\%. | The overall accuracy and recall scores of the model are good, but it often fails to recall less frequent categories, such as `Bicycle` and `Walking`. As the global classification measures look good, we will use this model to predict on the held-out test set in @sec-results, and assess the predictive performance through these measures again. |
+| **Convergence and separation** | The estimation algorithm converged; the coefficient estimates and model-based standard errors are finite; and the fitted probabilities remain strictly inside $(0,1)$. | There is no obvious evidence of complete or quasi-complete separation. However, these diagnostic checks do not formally rule out separation. |
+| **Likelihood-based measures** | The likelihood-ratio statistic for the fitted model with four regressors is $G^2=$`r round(lr_stat, 4)` with $p<0.001$, and McFadden's pseudo-$R^2$ is `r round(mcfadden_r2, 4)`. | The fitted model provides a substantial improvement in log-likelihood relative to the intercept-only model. However, these measures do not establish that the model is correctly specified. |
+| **Classification-based measures** | The overall accuracy is `r 100.0*round(overall_accuracy, 3)`\%. The macro recall is `r 100.0*round(macro_recall, 3)`\%. The macro F1-score is `r 100.0*round(macro_f1, 3)`\%. | Despite relatively high overall accuracy, the model struggles to classify less frequent categories, such as `Bicycle` and `Walking`. We will assess its out-of-sample predictive performance using the held-out test set in @sec-results. |
 
-Taken together, every diagnostic reported above is computed on the same observations used to obtain $\hat{\boldsymbol{\beta}}$, and in-sample measures are optimistic by construction, since the maximum likelihood estimates are chosen precisely to maximize compatibility with those observations. The goodness-of-fit checks therefore establish that the model is interpretable and compatible with the patterns observed in @sec-eda, but they do not guarantee that the model will perform comparably on data that it has not yet encountered. Predictive performance is a separate question, and it is necessary to use the untouched test data, which did not play any role in parameter estimation, to do a final assessment of the predictive performance.
+Taken together, every diagnostic reported above is computed on the same observations used to obtain $\hat{\boldsymbol{\beta}}$. In-sample measures of predictive performance may therefore be optimistic because the model has been fitted using these observations. The goodness-of-fit checks provide evidence that the fitted model captures some important patterns observed in @sec-eda, but they do not establish that all model assumptions are satisfied or that the model is correctly specified. Furthermore, they do not guarantee that the model will perform comparably on data that it has not yet encountered. Predictive performance is a separate question, and we will use the untouched test data, which did not play any role in estimating the training model, to assess its out-of-sample predictive performance.
 
 Accordingly, we will proceed to @sec-results, where we will fit the same model specification with all four regressors on the test data and use this independent fit to estimate coefficients, standard errors, confidence intervals, and carry out hypothesis tests to answer our **inferential inquiry** regarding the factors associated with primary mode of transport in the population of commuters. For the **predictive inquiry**, we will retain the coefficients estimates from the training data and evaluate the predictions that they produce for the held-out testing data.
 
@@ -2541,7 +2552,8 @@ Accordingly, we will proceed to @sec-results, where we will fit the same model s
 Heads-up on the Golden Rule of Machine Learning
 ::::
 ::::{.Heads-up-container}
-The "golden rule" of predictive modelling is that the **test set** must play no role in estimation or model selection, so that the measures computed on it remain unbiased estimates of predictive performance on unseen data. The procedure described above uses the test set in two distinct roles: 
+
+The "golden rule" of predictive modelling is that the **test set** must play no role in estimating or selecting the model used for prediction, so that it provides an independent assessment of predictive performance on unseen data. The procedure described above uses the test set in two distinct roles: 
 
 - the estimation sample for the final **inferential fit**,
 - the held-out sample for the **predictive evaluation**.
