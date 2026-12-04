@@ -2035,6 +2035,7 @@ print(
 The fitted model converges, returns finite coefficients and standard errors, and produces fitted probabilities strictly inside the interval between $0$ and $1$. According to the plots in @sec-eda, there is overlap between the age range and the commute distance range among all four categories of transport mode: `Car`, `Public_Transit`, `Bicycle`, and `Walking`. Similarly, there exists at least one observation for each transport mode among commuters with and without a car available, and among weekend and non-weekend commuters, so no combination of a binary regressor level and a response category is empty in the train set. These checks provide **no obvious evidence of complete or quasi-complete separation in this fitted model.**
 
 ### Likelihood-Based Measures
+
 We will dig into some **likelihood-based** measures to assess goodness-of-fit of our model. 
 
 The **null deviance** measures how well the intercept-only model (no regressors, only a baseline log-odds for each non-reference category) fits the data.
@@ -2060,7 +2061,9 @@ $$
 D_{\text{resid}} = -2\,\ell(\hat{\boldsymbol{\beta}}).
 $$
 
-A model that improves upon the intercept-only model will have a residual deviance smaller than the null deviance. The difference between the two, $D_{\text{null}}-D_{\text{resid}}$, is the **likelihood-ratio (LR) statistic**. Under the null hypothesis $H_0$ that all slope coefficients are zero across every non-reference category, this statistic follows an asymptotic chi-square distribution with $(m-1)k$ degrees of freedom, where $m$ is the number of response categories and $k$ is the number of regressors:
+In our case study, each observation represents a single categorical outcome. The saturated model assigns probability one to each observed outcome and therefore has a log-likelihood of zero. Consequently, both the null deviance and residual deviance simplify to negative twice their respective maximized log-likelihoods.
+
+A model that improves upon the intercept-only model will have a residual deviance smaller than the null deviance. The difference between the two, $D_{\text{null}}-D_{\text{resid}}$, is the **likelihood-ratio (LR) statistic**. Under the null hypothesis $H_0$ that all slope coefficients are zero across every non-reference category, this statistic asymptotically follows a chi-square distribution under the usual regularity conditions with $(m-1)k$ degrees of freedom, where $m$ is the number of response categories and $k$ is the number of regressors:
 
 $$
 G^2
@@ -2074,21 +2077,23 @@ $$
 
 In our case study, we have $m=4$ transport categories and $k=4$ regressors, giving $(4-1)\times4=12$ degrees of freedom.
 
-**McFadden's pseudo-$R^2$** expresses the proportional reduction in log-likelihood relative to the null model:
+Rejecting the null hypothesis provides evidence that at least one slope coefficient is nonzero. However, this does not establish that the fitted model is correctly specified or that all model assumptions are satisfied.
+
+**McFadden's pseudo-$R^2$** measures the relative improvement in log-likelihood of the fitted model compared to the null model:
 
 $$
 R^2_{\text{McFadden}} = 1 - \frac{\ell(\hat{\boldsymbol{\beta}})}{\ell(\hat{\boldsymbol{\beta}}_{0,\text{null}})}.
 $$
 
-Unlike the usual R-squared in OLS regression, McFadden's pseudo-R-squared should not be interpreted as the proportion of variance explained; instead, it measures improvement in log-likelihood relative to the null model. Its values are typically much smaller than regular R-squared values, and values around $0.2$–$0.4$ are often considered indicative of a good/decent model fit in discrete-response models.
+Unlike the usual R-squared in OLS regression, McFadden's pseudo-$R^2$ should not be interpreted as the proportion of variance explained; instead, it measures improvement in log-likelihood relative to the null model. Values around $0.2$–$0.4$ are sometimes considered indicative of a good fit in discrete-response models. However, this range is only a general guideline and should not be treated as a formal criterion for assessing model adequacy.
 
-**AIC** and **BIC** scores penalize the log-likelihood value for model complexity, i.e. the number of regressors in the model:
+**AIC** and **BIC** scores balance model fit and model complexity by penalizing the maximized log-likelihood based on the total number of estimated parameters:
 
 $$
 \text{AIC} = -2\,\ell(\hat{\boldsymbol{\beta}}) + 2p, \qquad \text{BIC} = -2\,\ell(\hat{\boldsymbol{\beta}}) + p\log n,
 $$
 
-where $p$ is the total number of estimated parameters (the category-specific intercepts and slopes across all non-baseline categories) and $n$ is the sample size. Lower AIC and BIC scores indicate better fit, and they are most useful for comparing competing models.
+where $p$ is the total number of estimated parameters (the category-specific intercepts and slopes across all non-baseline categories) and $n$ is the sample size. Lower AIC and BIC scores indicate a more favourable balance between model fit and model complexity when comparing competing models fitted to the same dataset. Neither measure provides an absolute assessment of goodness of fit.
 
 Let's compute all of these measures below in both `R` and `Python`.
 
@@ -2209,23 +2214,28 @@ print(f"BIC:                {multinom_fit.bic:.2f}")
 
 :::
 
-The residual deviance is smaller than the null deviance by `r round(lr_stat,4)` units. This reduction is captured by the likelihood-ratio statistic $G^2=$ `r round(lr_stat,4)` on `r lr_df` degrees of freedom ($p < 0.001$), which provides sufficient evidence that a model with age, commute distance, car availability, and weekend commuting status is correctly specified in comparison to the null (intercept-only) model. McFadden's $R^2$ is `r round(mcfadden_r2,4)`, which falls within the $0.2-0.4$ range commonly associated with a good fit for discrete-response models. This indicates that these four regressors together explain a substantial share of variability in `transport_mode` on the log-likelihood scale, consistent with their highly significant joint contribution. The AIC and BIC scores of `r round(AIC(multinom_fit), 2)` and `r round(BIC(multinom_fit), 2)` respectively describe the model fitted in @sec-estimation, and they are useful for comparing a fitted model against other model specifications (eg. a nested model with fewer or additional regressors).
+The residual deviance is smaller than the null deviance by `r round(lr_stat,4)` units. This reduction is captured by the likelihood-ratio statistic $G^2=$ `r round(lr_stat,4)` on `r lr_df` degrees of freedom ($p < 0.001$), which provides evidence that at least one slope coefficient is nonzero. However, this does not establish that the fitted model is correctly specified.
+
+McFadden's pseudo-$R^2$ is `r round(mcfadden_r2,4)`, indicating an improvement in log-likelihood relative to the intercept-only model. Although this measure is useful for assessing relative model fit, it does not represent the proportion of variability explained in `transport_mode`.
+
+The AIC and BIC scores of `r round(AIC(multinom_fit), 2)` and `r round(BIC(multinom_fit), 2)` respectively describe the model fitted in @sec-estimation, and they are useful for comparing the fitted model against other model specifications (e.g., a nested model with fewer or additional regressors).
 
 ### Classification-Based Measures
 
-Likelihood-based measures are functions of the maximized log-likelihood, which aggregates, on the log scale, the conditional probability the fitted model assigns to the category each observation in the training data was actually observed to take. These measures are informative because they depend on the full vector of fitted probabilities rather than only on which category attains the maximum, which means that a correct prediction made with high confidence and one made with low confidence are not treated as equivalent. However, in **machine learning**, a model is often used to **predict** a single response category instead of reporting the predicted probabilities. **Classification-based measures** address this use case directly by collapsing each predicted probability distribution to a single point prediction, taken as the category receiving the highest predicted probability, and then assess how often that prediction matches the observed transport mode.
+Likelihood-based measures are functions of the maximized log-likelihood, which aggregates, on the log scale, the conditional probability the fitted model assigns to the category each observation in the training data was actually observed to take. These measures are informative because they account for the fitted probability assigned to the observed response category rather than only whether that category receives the highest fitted probability. However, in **machine learning**, a model is often used to **predict** a single response category instead of reporting the predicted probabilities. **Classification-based measures** address this use case directly by collapsing each predicted probability distribution to a single point prediction, taken as the category receiving the highest predicted probability, and then assess how often that prediction matches the observed transport mode.
 
-This shift from probabilities to discrete labels changes what we are able to diagnose. An **overall accuracy** score rate tells us how frequently the model is wrong, but not where it goes wrong, and in a multi-category setting, these are separate questions. Two Multinomial Logistic regression models with identical accuracy scores may misclassify categories in different ways. Separating the errors by the category predicted and the category observed is what makes this distinction visible, and the table that performs that separation is the **confusion matrix**.
+This shift from probabilities to discrete labels changes what we are able to diagnose. An **overall accuracy** score tells us how frequently the model is correct, but not which response categories are more frequently misclassified. Two Multinomial Logistic regression models with identical accuracy scores may misclassify categories in different ways. Separating the errors by the category predicted and the category observed is what makes this distinction visible, and the table that performs that separation is the **confusion matrix**.
 
 ::: {.Tip}
 :::: {.Tip-header}
 Tip on Confusion Matrix
 ::::
 :::: {.Tip-container}
-For a response with $K$ categories, the **confusion matrix** is a $K \times K$ table that cross-tabulates the predicted category against the observed category. Writing $\hat{y}_i$ for the point prediction of observation $i$ and $y_i$ for its observed category, the entry in row $j$ and column $k$ is
+For a response with $m$ categories, the **confusion matrix** is a $m \times m$ table that cross-tabulates the predicted category against the observed category. Writing $\hat{y}_i$ for the point prediction of observation $i$ and $y_i$ for its observed category, the entry in row $j$ and column $k$ is
 
 $$
 n_{j,k} = \sum_{i=1}^{n} \mathbb{1}\{\hat{y}_i = j,\; y_i = k\},
+\qquad j,k \in \{0,\ldots,m-1\}.
 $$
 
 which is the number of observations predicted as category $j$ whose true category is $k$. The diagonal entries $n_{k,k}$ count correct classifications, and every off-diagonal entry records a specific type of misclassification. This makes the table more informative than a single accuracy score because it not only shows how often the model is wrong, but also which categories it confuses with which.
@@ -2234,7 +2244,7 @@ Note that the row and column convention is not universal. The `caret` implementa
 ::::
 :::
 
-Let's visualize the confusion matrix of our fitted model on train set by using `confusionMatrix` from `caret` in `R`, and `confusion_matrix` from `scikit-learn` in `Python`.
+Let's visualize the confusion matrix of our fitted model on train set by using `confusionMatrix` from `caret` in `R`, and `confusion_matrix` from `scikit-learn` in `Python`. For consistency, both visualizations below display the predicted categories on the horizontal axis and the observed categories on the vertical axis, regardless of the convention used by the underlying software.
 
 ::: {.panel-tabset}
 
@@ -2377,24 +2387,32 @@ cat("Macro F1:", round(macro_f1, 3), "\n")
 ## **`Python` Code**
 
 ```{.python}
-# Compute classification predictions & confusion matrix
-probs = multinom_fit.predict(X_numeric)  # DataFrame of class probabilities
+# Compute classification predictions
+probs = multinom_fit.predict(X_numeric)
 y_pred = probs.idxmax(axis=1)
+
+# Include all response categories
+class_labels = range(len(y.cat.categories))
 
 # Compute the metrics
 acc = accuracy_score(y.cat.codes, y_pred)
-recall = recall_score(y.cat.codes, y_pred, average='macro')
-# Average F1 only over the classes the model actually predicts, so a
-# never-predicted class (undefined precision) is dropped rather than
-# counted as 0 — matching caret's byClass F1 with na.rm = TRUE in the R tab.
-f1 = f1_score(
+
+recall = recall_score(
     y.cat.codes,
     y_pred,
-    labels=range(4),
+    labels=class_labels,
     average="macro",
     zero_division=0
 )
-f1 = f1_score(y.cat.codes, y_pred, labels=predicted_labels, average='macro')
+
+f1 = f1_score(
+    y.cat.codes,
+    y_pred,
+    labels=class_labels,
+    average="macro",
+    zero_division=0
+)
+
 print(f"Overall Accuracy: {acc:.3f}")
 print(f"Macro Recall: {recall:.3f}")
 print(f"Macro F1-score: {f1:.3f}")
@@ -2429,21 +2447,32 @@ cat("Macro F1:", round(macro_f1, 3), "\n")
 #| echo: false
 #| message: false
 #| warning: false
+# Compute classification predictions
 probs = multinom_fit.predict(X_numeric)
 y_pred = probs.idxmax(axis=1)
+
+# Include all response categories
+class_labels = range(len(y.cat.categories))
+
+# Compute the metrics
 acc = accuracy_score(y.cat.codes, y_pred)
-recall = recall_score(y.cat.codes, y_pred, average='macro')
-# Average F1 only over the classes the model actually predicts, so a
-# never-predicted class (undefined precision) is dropped rather than
-# counted as 0 — matching caret's byClass F1 with na.rm = TRUE in the R tab.
-f1 = f1_score(
+
+recall = recall_score(
     y.cat.codes,
     y_pred,
-    labels=range(4),
+    labels=class_labels,
     average="macro",
     zero_division=0
 )
-f1 = f1_score(y.cat.codes, y_pred, labels=predicted_labels, average='macro')
+
+f1 = f1_score(
+    y.cat.codes,
+    y_pred,
+    labels=class_labels,
+    average="macro",
+    zero_division=0
+)
+
 print(f"Overall Accuracy: {acc:.3f}")
 print(f"Macro Recall: {recall:.3f}")
 print(f"Macro F1-score: {f1:.3f}")
