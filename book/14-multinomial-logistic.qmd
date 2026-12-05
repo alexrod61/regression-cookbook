@@ -2566,9 +2566,9 @@ The predictive measures themselves remain numerically untainted because the coef
 
 ### Wald Tests
 
-After we finish estimating the regression coefficients, we look at how uncertain they are and whether each coefficient differs significantly from zero or not. We get a variance estimate for each coefficient from the observed information matrix by taking the negative of the Hessian at the solution. Taking square roots of these variances gives standard errors.
+After we finish estimating the regression coefficients, we look at how uncertain they are and whether each coefficient differs significantly from zero. The observed information matrix is obtained by taking the negative of the Hessian of the log-likelihood evaluated at the maximum likelihood estimates. The inverse of this matrix provides an estimate of the variance-covariance matrix of the estimated regression coefficients. The diagonal entries of this matrix are the estimated variances of the individual coefficient estimators, and taking their square roots gives the corresponding standard errors.
 
-We can determine whether a regressor is statistically associated with the logarithm of the odds relative to the reference category through hypothesis testing for the coefficients $\beta_{k,j}$, where $k$ denotes the corresponding regressor and $j$ denotes a non-baseline category compared against the baseline `Car`. For a coefficient $\beta_{k,j}$, a common two-sided Wald test is
+We can assess whether a regressor is statistically associated with the log-odds of belonging to response category $j$ rather than the baseline category `Car`, while holding all other regressors constant, through hypothesis testing for the corresponding coefficient $\beta_{k,j}$. For a coefficient $\beta_{k,j}$, a common two-sided Wald test is:
 
 $$
 \begin{gather*}
@@ -2584,7 +2584,8 @@ $$
 z_{k,j} = \frac{\hat{\beta}_{k,j}-0}{\mbox{SE}\left(\hat{\beta}_{k,j}\right)},
 $$ {#eq-wald-statistic}
 
-which, provided that the sample size $n$ is large enough, has an approximately Standard Normal distribution under $H_0$.
+
+which, under the usual regularity conditions and for a sufficiently large sample size, has an approximately standard normal distribution under $H_0$. These regularity conditions are technical assumptions that ensure the validity of asymptotic statistical results and their detailed discussion is beyond the scope of this book.
 
 ::: {.Heads-up}
 :::: {.Heads-up-header}
@@ -2605,12 +2606,11 @@ $$
 H_0\text{: } \exp(\beta_{k,j}) = 1.
 $$
 
-So, for a continuous regressor, the Wald test asks whether the **multiplicative change** in odds with respect to the reference category for a one-unit increase is different from $1$. For a binary categorical regressors, it asks whether the odds ratio between the comparison category and the reference category is different from $1$.
+So, for a continuous regressor, the Wald test asks whether the multiplicative change in the odds of response category $j$ relative to the baseline response category for a one-unit increase in the regressor is different from $1$. For a binary categorical regressor, it asks whether the corresponding odds ratio comparing its two levels is different from $1$. In both cases, all other regressors are held constant.
 ::::
 :::
 
-
-The corresponding $p$-values for each $\beta_{k,j}$ can be computed. The smaller the $p$-value, the stronger is the evidence against the null hypothesis $H_0$. As in the previous regression models, we would set a predetermined significance level (usually taken to be $\alpha = 0.05$) to infer if the $p$-value is small enough. If the $p$-value is smaller than the predetermined level $\alpha$, then you could claim that there is evidence to reject the null hypothesis. Hence, a $p$-value that is small enough indicates that the data provides evidence in favour of association between category $j$ and the baseline category `Car`, and the $k$th regressor.
+The corresponding $p$-values for each $\beta_{k,j}$ can be computed. The smaller the $p$-value, the stronger the evidence against the null hypothesis $H_0$. As in the previous regression models, we specify a significance level in advance (commonly $\alpha = 0.05$). If the $p$-value is smaller than $\alpha$, we reject the null hypothesis. In this context, rejecting $H_0$ provides statistical evidence that the $k$th regressor is associated with the log-odds of belonging to response category $j$ relative to the baseline category `Car`, holding all other regressors constant.
 
 Given a specified significance level $\alpha$, we can construct an approximate $(1-\alpha)\times100\%$ confidence interval for the corresponding true coefficient $\beta_{k,j}$:
 
@@ -2646,7 +2646,7 @@ z_{0.975}
 \end{gather*}
 $$
 
-For each coefficient, the decision rule is:
+For each coefficient, at the significance level $\alpha = 0.05$, the decision rule is:
 
 $$
 \text{Reject } H_0
@@ -2654,11 +2654,13 @@ $$
 p\text{-value} < 0.05.
 $$
 
-Otherwise, we fail to reject $H_0$. In this context, rejecting $H_0\text{: } \beta_j=0$ means that the testing-set refit provides statistical evidence that the corresponding odds ratio differs from $1$, under the Multinomial Logistic regression model and its model-based standard errors.
+Otherwise, we fail to reject $H_0$. In this context, rejecting $H_0: \beta_{k,j}=0$ means that the test-set refit provides statistical evidence that the corresponding odds ratio differs from $1$, holding all other regressors constant, under the assumptions of the Multinomial Logistic regression model. Failing to reject $H_0$ does not establish that the corresponding coefficient is zero.
 
 ### Inferential Results {#sec-inference}
 
-Now we will refit the Multinomial Logistic regression model on the test set using the `nnet` package in `R` and the `statsmodel` package in `Python`. We will also compute the corresponding 95\% confidence intervals below and filter the statistically significant coefficients at the $5\%$ significance level.
+The test-set model converges successfully and produces finite coefficient estimates and standard errors, with no obvious evidence of complete or quasi-complete separation. However, the test set contains only five observations for each of the `Bicycle` and `Walking` categories. Consequently, inference for coefficients associated with these categories should be interpreted cautiously, as their estimates are less precise and the large-sample approximations underlying Wald tests and confidence intervals may be unreliable.
+
+Now we will refit the Multinomial Logistic regression model on the test set using the `nnet` package in `R` and the `statsmodels` package in `Python`. We will also compute the corresponding 95\% confidence intervals below and filter the statistically significant coefficients at the $5\%$ significance level.
 
 ::: {.panel-tabset}
 
