@@ -2668,25 +2668,32 @@ Now we will refit the Multinomial Logistic regression model on the test set usin
 
 ```{.r}
 # Set "Car" as the baseline level
-test_set$transport_mode <- relevel(test_set$transport_mode, ref = "Car")
+test_set$transport_mode <- factor(
+  test_set$transport_mode,
+  levels = c("Car", "Public_Transit", "Bicycle", "Walking")
+)
 
 # Fit Multinomial Logistic regression model on test set
 multinom_test <- multinom(transport_mode ~ age + commute_distance + has_car_available + weekend_commuter, data = test_set)
 
-# Tidy the fitted model into a data frame of coefficient estimates
-results <- tidy(multinom_test)
+# Tidy the fitted model with 95% confidence intervals
+results <- tidy(multinom_test, conf.int = TRUE, conf.level = 0.95)
 
 # Add the testing decision at the 5% significance level
 results <- results |>
-  mutate(decision = if_else(p.value < 0.05, "Reject H0", "Fail to reject H0"))
+  mutate(decision = if_else(p.value < 0.05,
+                            "Reject H0", "Fail to reject H0"))
 
 # Print the fitted model
 results |>
+  select(y.level, term, estimate, std.error, statistic,
+         p.value, conf.low, conf.high, decision) |>
   kable(
     digits = 3,
-    col.names = c("Category", "Term", "Estimate", "Standard error", "Wald statistic", "p-value", "Decision"),
-    align = c("l", "l", "c", "c", "c", "c", "l"),
-    caption = "Maximum likelihood estimates from the Multinomial Logistic regression model fitted on the test data."
+    col.names = c("Category", "Term", "Estimate",
+                  "Standard error", "Wald statistic", "p-value",
+                  "95% CI Lower", "95% CI Upper", "Decision"),
+    align = c("l", "l", "c", "c", "c", "c", "c", "c", "l")
   )
 ```
 
@@ -2758,26 +2765,32 @@ multinom_fit_html = scrollable_table_html(multinom_table)
 #| warning: false
 #| label: tbl-multinom-test-fit-r
 #| tbl-cap: "Maximum likelihood estimates from the Multinomial Logistic regression model fitted on the test data."
-# Set "Car" as the baseline level
-test_set$transport_mode <- relevel(test_set$transport_mode, ref = "Car")
+test_set$transport_mode <- factor(
+  test_set$transport_mode,
+  levels = c("Car", "Public_Transit", "Bicycle", "Walking")
+)
 
 # Fit Multinomial Logistic regression model on test set
 multinom_test <- multinom(transport_mode ~ age + commute_distance + has_car_available + weekend_commuter, data = test_set)
 
-
-# Tidy the fitted model into a data frame of coefficient estimates
-results <- tidy(multinom_test)
+# Tidy the fitted model with 95% confidence intervals
+results <- tidy(multinom_test, conf.int = TRUE, conf.level = 0.95)
 
 # Add the testing decision at the 5% significance level
 results <- results |>
-  mutate(decision = if_else(p.value < 0.05, "Reject H0", "Fail to reject H0"))
+  mutate(decision = if_else(p.value < 0.05,
+                            "Reject H0", "Fail to reject H0"))
 
 # Print the fitted model
 results |>
+  select(y.level, term, estimate, std.error, statistic,
+         p.value, conf.low, conf.high, decision) |>
   kable(
     digits = 3,
-    col.names = c("Category", "Term", "Estimate", "Standard error", "Wald statistic", "p-value", "Decision"),
-    align = c("l", "l", "c", "c", "c", "c", "l")
+    col.names = c("Category", "Term", "Estimate",
+                  "Standard error", "Wald statistic", "p-value",
+                  "95% CI Lower", "95% CI Upper", "Decision"),
+    align = c("l", "l", "c", "c", "c", "c", "c", "c", "l")
   )
 ```
 
@@ -2858,7 +2871,201 @@ cat(
 
 :::
 
-The **decision column** in @tbl-multinom-test-fit-r shows that, at $\alpha=0.05$ significance level, the effects of `commute_distance` on the odds of choosing `Public_Transit` versus `Car`, `Bicycle` versus `Car`, and `Walking` versus `Car` are all statistically significant. This result is consistent with what we observed in the stacked bar charts in @fig-eda-transport-mode-continuous-R and @fig-eda-transport-mode-continuous-py. Similarly, at $\alpha=0.05$, there is statistical evidence that the odds of choosing `Public_Transit` versus `Car` among those with access to car differ from the same odds among those who do not have access to car. This is also consistent with what was observed during the EDA in @fig-eda-transport-mode-distribution-R.
+The **decision column** in @tbl-multinom-test-fit-r shows that, at the $\alpha=0.05$ significance level, `commute_distance` is statistically associated with the odds of choosing `Public_Transit` versus `Car`, `Bicycle` versus `Car`, and `Walking` versus `Car`, holding all other regressors constant. These results are consistent with the patterns observed during the EDA in @fig-eda-transport-mode-continuous-R and @fig-eda-transport-mode-continuous-py.
+
+Similarly, there is statistical evidence that the odds of choosing `Public_Transit` versus `Car` differ between commuters with and without access to a car, holding all other regressors constant. This is also consistent with what was observed during the EDA in @fig-eda-transport-mode-distribution-R.
+
+These conclusions are based on individual Wald tests at the $5\%$ significance level without adjustment for multiple testing. Moreover, the results for `Bicycle` and `Walking` should be interpreted cautiously given their small sample sizes.
+
+
+### Overall Significance of Individual Regressors
+
+While individual Wald tests assess category-specific regression coefficients, we may also be interested in whether a regressor is associated with the response variable overall.
+
+For the $k$th regressor, we can use a likelihood-ratio test to jointly test the hypotheses
+
+$$
+H_0: \beta_{k,1} = \beta_{k,2} = \cdots = \beta_{k,m-1} = 0,
+$$
+
+versus
+
+$$
+H_1: \text{At least one of these coefficients is nonzero}.
+$$
+
+To perform this test, we compare the full model with a nested model that excludes the regressor of interest. The likelihood-ratio statistic is
+
+$$
+G^2 = -2\left(\ell_{\text{reduced}}-\ell_{\text{full}}\right).
+$$
+
+Under the null hypothesis and the usual regularity conditions, this statistic asymptotically follows a chi-square distribution with $m-1$ degrees of freedom for a regressor represented by a single design matrix column. In our case study, this gives $4-1=3$ degrees of freedom.
+
+Rejecting the null hypothesis provides statistical evidence that the regressor is associated with transport mode, holding all other regressors constant.
+
+::: {.panel-tabset}
+
+## **`R` Code**
+
+```{.r}
+regressors <- c(
+  "age",
+  "commute_distance",
+  "has_car_available",
+  "weekend_commuter"
+)
+
+stopifnot(multinom_test$convergence == 0)
+ll_full <- logLik(multinom_test)
+
+for (term in regressors) {
+
+  reduced_formula <- reformulate(
+    setdiff(regressors, term),
+    response = "transport_mode"
+  )
+
+  reduced_model <- multinom(
+    reduced_formula,
+    data = test_set,
+    trace = FALSE
+  )
+
+  stopifnot(reduced_model$convergence == 0)
+
+  ll_reduced <- logLik(reduced_model)
+  G2 <- 2 * as.numeric(ll_full - ll_reduced)
+  df <- attr(ll_full, "df") - attr(ll_reduced, "df")
+  p_value <- pchisq(G2, df, lower.tail = FALSE)
+
+  cat(term, ": G² =", round(G2, 3),
+      ", df =", df,
+      ", p-value =", signif(p_value, 4), "\n")
+}
+```
+
+## **`Python` Code**
+
+```{.python}
+from scipy.stats import chi2
+
+regressors = [
+    "age",
+    "commute_distance",
+    "has_car_available",
+    "weekend_commuter"
+]
+
+assert multinom_test.mle_retvals["converged"]
+ll_full = multinom_test.llf
+
+for term in regressors:
+
+    X_reduced = X_numeric.drop(columns=[term])
+
+    reduced_model = sm.MNLogit(y, X_reduced).fit(disp=False)
+
+    assert reduced_model.mle_retvals["converged"]
+
+    ll_reduced = reduced_model.llf
+    G2 = 2 * (ll_full - ll_reduced)
+    df = multinom_test.params.size - reduced_model.params.size
+    p_value = chi2.sf(G2, df)
+
+    print(f"{term}: G² = {G2:.3f}, df = {df}, "
+          f"p-value = {p_value:.4g}")
+```
+
+:::
+
+::: {.panel-tabset}
+
+## **`R` Output**
+
+```{r}
+#| echo: false
+#| message: false
+#| warning: true
+regressors <- c(
+  "age",
+  "commute_distance",
+  "has_car_available",
+  "weekend_commuter"
+)
+
+stopifnot(multinom_test$convergence == 0)
+ll_full <- logLik(multinom_test)
+
+for (term in regressors) {
+
+  reduced_formula <- reformulate(
+    setdiff(regressors, term),
+    response = "transport_mode"
+  )
+
+  reduced_model <- multinom(
+    reduced_formula,
+    data = test_set,
+    trace = FALSE
+  )
+
+  stopifnot(reduced_model$convergence == 0)
+
+  ll_reduced <- logLik(reduced_model)
+  G2 <- 2 * as.numeric(ll_full - ll_reduced)
+  df <- attr(ll_full, "df") - attr(ll_reduced, "df")
+  p_value <- pchisq(G2, df, lower.tail = FALSE)
+
+  cat(term, ": G² =", round(G2, 3),
+      ", df =", df,
+      ", p-value =", signif(p_value, 4), "\n")
+}
+```
+
+## **`Python` Output**
+
+```{python}
+#| echo: false
+#| message: false
+#| warning: true
+from scipy.stats import chi2
+
+regressors = [
+    "age",
+    "commute_distance",
+    "has_car_available",
+    "weekend_commuter"
+]
+
+assert multinom_test.mle_retvals["converged"]
+ll_full = multinom_test.llf
+
+for term in regressors:
+
+    X_reduced = X_numeric.drop(columns=[term])
+
+    reduced_model = sm.MNLogit(y, X_reduced).fit(disp=False)
+
+    assert reduced_model.mle_retvals["converged"]
+
+    ll_reduced = reduced_model.llf
+    G2 = 2 * (ll_full - ll_reduced)
+    df = multinom_test.params.size - reduced_model.params.size
+    p_value = chi2.sf(G2, df)
+
+    print(f"{term}: G² = {G2:.3f}, df = {df}, "
+          f"p-value = {p_value:.4g}")
+```
+
+:::
+
+At the $\alpha=0.05$ significance level, the likelihood-ratio tests provide statistical evidence that `commute_distance` and `has_car_available` are associated with transport mode, holding all other regressors constant. In contrast, there is insufficient statistical evidence of an association between transport mode and either `age` or `weekend_commuter`.
+
+These results are consistent with the individual Wald tests reported earlier. However, unlike the individual Wald tests, the likelihood-ratio tests assess the joint contribution of each regressor across all non-baseline response categories.
+
+These conclusions are based on unadjusted $p$-values and should be interpreted with caution given the small number of observations in the minority response categories.
+
 
 ### Regressors Associated with Transport Mode {#sec-regressors}
 
@@ -2927,12 +3134,20 @@ The Multinomial Logistic regression model refitted on the test set provides the 
 The fitted model can be written as
 
 $$
-\log \left( \frac{\Pr(Y_i = j)}{\Pr(Y_i = \text{Car})} \right) = \hat{\beta}_{0,j} + \hat{\beta}_{1,j} x_{i,\texttt{distance}} + \hat{\beta}_{2,j} x_{i,\texttt{age}} + \hat{\beta}_{3,j} x_{i,\texttt{car}} + \hat{\beta}_{4,j} x_{i,\texttt{weekend}},
+\log \left( \frac{\hat{p}_{i,j}}{\hat{p}_{i,0}} \right)
+=
+\hat{\beta}_{0,j}
++ \hat{\beta}_{1,j} x_{i,\texttt{age}}
++ \hat{\beta}_{2,j} x_{i,\texttt{distance}}
++ \hat{\beta}_{3,j} x_{i,\texttt{car}}
++ \hat{\beta}_{4,j} x_{i,\texttt{weekend}},
 $$ {#eq-fitted-model}
 
-where $j$ is one of the non-baseline levels: `` `r class_bike` ``, `` `r class_pt` `` or `` `r class_walk` ``, and the regressors are denoted as $x_{i,\texttt{distance}}, x_{i,\texttt{age}}, x_{i,\texttt{car}},$ and $x_{i,\texttt{weekend}}$.
+where $\hat{p}_{i,j}$ is the fitted probability of response category $j$ for observation $i$, and $\hat{p}_{i,0}$ is the fitted probability of the baseline category `Car`. The index $j$ represents one of the three non-baseline categories: `Public_Transit`, `Bicycle`, or `Walking`. The regressors are denoted by $x_{i,\texttt{age}}$, $x_{i,\texttt{distance}}$, $x_{i,\texttt{car}}$, and $x_{i,\texttt{weekend}}$.
 
-Every effect below is reported on the **odds ratio** scale, obtained by exponentiating $\hat{\beta}_{k,j}$, so that each entry is multiplicative with respect to the baseline category `Car`. An odds ratio above $1$ corresponds to higher odds of category $j$ relative to `Car`, and an odds ratio below $1$ corresponds to lower odds. Only terms that are statistically significant at the $\alpha = 0.05$ level are reported. Intercepts are excluded, since they describe the baseline log-odds when every regressor is zero rather than an association between a regressor and transport mode.
+Every association described below is reported on the **odds ratio** scale, obtained by exponentiating $\hat{\beta}_{k,j}$. An odds ratio above $1$ indicates an increase in the estimated odds of belonging to category $j$ relative to `Car`, whereas an odds ratio below $1$ indicates a decrease in these odds, for a one-unit increase in the corresponding regressor (or a change from its reference level to its comparison level), holding all other regressors constant.
+
+For brevity, we focus on coefficients that are statistically significant at the $\alpha = 0.05$ level. This does not imply that the remaining coefficients are zero or that their corresponding associations do not exist. Intercepts are excluded from this discussion because they describe the log-odds when all numerical regressors are zero and categorical regressors are at their reference levels.
 
 ```{r}
 #| label: multinom-significant-regressors
@@ -2995,7 +3210,7 @@ and_list <- function(x) {
 
 # Significant, non-intercept terms, ordered by outcome class and then by term.
 # Significance is read from the Wald p-values on the log-odds scale.
-class_levels <- c(class_bike, class_pt, class_walk)
+class_levels <- non_baseline
 sig <- coef_log[
   coef_log$term != "(Intercept)" &
     !is.na(coef_log$p.value) &
@@ -3015,8 +3230,8 @@ interpret <- function(k, tm) {
   )
   if (is.na(or) || !is.finite(or) || or <= 0) {
     return(paste0(
-      "Not interpretable on the odds-ratio scale. The estimate is an artifact ",
-      "of quasi-complete separation rather than a stable association."
+      "Not numerically interpretable on the odds-ratio scale. ",
+      "Further investigation of model stability is required."
     ))
   }
   direction <- if (or >= 1) {
@@ -3058,14 +3273,19 @@ if (nrow(sig) == 0) {
       "$ level, the statistically significant regressors are ", phrases_txt,
       ". They are summarized in @tbl-significant-regressors.\n\n", sep = "")
 
-  cat("| Category | Term | Type | Interpretation |\n")
-  cat("|---|---|---|---|\n")
+  cat("| Category | Term | Type | Odds Ratio | 95% CI | Interpretation |\n")
+  cat("|---|---|---|---|---|---|\n")
   for (r in seq_len(nrow(sig))) {
     k  <- as.character(sig$outcome_class[r])
     tm <- as.character(sig$term[r])
     cat(sprintf(
-      "| `%s` versus `Car` | %s | %s | %s |\n",
-      k, meta_for(tm)$label, meta_for(tm)$type, interpret(k, tm)
+      "| `%s` versus `Car` | %s | %s | $%s$ | $[%s]$ | %s |\n",
+      k,
+      meta_for(tm)$label,
+      meta_for(tm)$type,
+      fmt_num(get_stat(k, tm, "estimate")),
+      fmt_ci(k, tm),
+      interpret(k, tm)
     ))
   }
   cat("\n: Statistically significant regressors in the testing-set refit of the",
@@ -3074,11 +3294,14 @@ if (nrow(sig) == 0) {
 }
 ```
 
-Terms that do not appear above are not statistically significant at the $5\%$ level and are therefore not interpreted here. The complete set of estimates, standard errors, $z$ statistics, $p$-values, odds ratios and confidence intervals for every term, significant or not, is available in @tbl-multinom-test-fit-python.
+
+The remaining non-intercept coefficients are not statistically significant at the $5\%$ significance level. However, this does not imply the absence of an association. The complete set of coefficient estimates, standard errors, Wald statistics, $p$-values, and confidence intervals on the log-odds scale is available in @tbl-multinom-test-fit-r and @tbl-multinom-test-fit-python.
 
 ### Predictive Results
 
-For the predictive inquiry, we evaluate the model fitted on the training data by comparing its predictions with the observed response categories in the testing data. Let's recall from @sec-practical-adequacy that we retain the coefficient estimates from the training data instead of using the test set refit from @sec-inference, according to the Golden Rule of Machine Learning, to obtain unbiased classification-based measures from the test set. We will use the Multinomial Logistic regression fitted in @sec-estimation to predict on the held-out test set, and create confusion matrices in `R` and `Python` by using `confustionMatrix` from `caret` and `confusion_matrix` from `sklearn` respectively. 
+For the predictive inquiry, we evaluate the model fitted on the training data by comparing its predictions with the observed response categories in the testing data. Let's recall from @sec-practical-adequacy that we retain the coefficient estimates from the training data instead of using the test-set refit from @sec-inference, according to the Golden Rule of Machine Learning. This allows us to obtain an independent assessment of out-of-sample predictive performance.
+
+We will use the Multinomial Logistic regression model fitted in @sec-estimation to predict on the held-out test set and create confusion matrices in `R` and `Python` using `confusionMatrix` from `caret` and `confusion_matrix` from `sklearn`, respectively.
 
 ::: {.panel-tabset}
 
@@ -3289,7 +3512,11 @@ fmt_pct <- function(x) sprintf("%.1f", x)
 
 Let's use the confusion matrix in @fig-confusion-matrix-test-R to calculate the recall and precision of each `transport_mode` category. The `Car` and `Public_Transit` classes are predicted most reliably with recalls of $`r fmt_pct(cm_recall("Car"))`\%$ and $`r fmt_pct(cm_recall("Public_Transit"))`\%$ respectively. On the other hand, the true `Bicycle` observations in the test set are all misclassified as `Car`. For the five `Walking` observations in the test set, three are misclassified as `Car` and two of them are correctly classified, which means that `Walking` has a recall of $`r fmt_pct(cm_recall("Walking"))`\%$.
 
-The confusion matrix shows that the predictions are concentrated almost entirely on the two majority categories: `Car` and `Public_Transit`. `Car` is recovered for most of the commuters who actually chose it, so its recall is high, but its precision is relatively low, because a substantial number of commuters whose true transport mode is `Public_Transit` are predicted as `Car`. `Public_Transit` attains the highest precision (`r sprintf("%.1f%%", 100 * conf_matrix$table["Public_Transit", "Public_Transit"] / sum(conf_matrix$table["Public_Transit", ]))`) among the four categories, since a prediction of `Public_Transit` is usually correct, while its recall is somewhat lower than that of `Car` for the reason just given. `Bicycle` is never predicted at all, so its recall is zero and precision is undefined because the model assigns no observation to `Bicycle`. `Walking` is predicted for only a handful of commuters, and all of these predictions are correct, which yields perfect precision and low recall for `Walking`. Taken together, the pattern in the confusion matrix is characteristic of class imbalance in the dataset. It is worth noting that this behaviour is not a symptom of overfitting because the predictive pattern on the held-out test set closely resembles the pattern already visible on the training data in @fig-confusion-matrix-train-R and @fig-confusion-matrix-train-py.
+The confusion matrix shows that the predictions are concentrated almost entirely on the two majority categories: `Car` and `Public_Transit`. `Car` is correctly predicted for most commuters who actually chose it, but its precision is relatively low because a substantial number of commuters whose true transport mode is `Public_Transit` are predicted as `Car`. `Public_Transit` has a higher precision than `Car`, although its recall is slightly lower.
+
+`Bicycle` is never predicted, so its recall is zero and its precision is undefined. `Walking` is predicted for only two commuters, and both predictions are correct, yielding a precision of 100% but a recall of only 40%. However, this high precision should be interpreted cautiously given the very small number of predictions.
+
+Taken together, these results demonstrate the challenges of classification with imbalanced response categories. The predictive pattern on the held-out test set closely resembles the pattern observed in the training data in @fig-confusion-matrix-train-R and @fig-confusion-matrix-train-py. Although this is encouraging, it does not establish the absence of overfitting.
 
 ::: {.panel-tabset}
 
@@ -3311,19 +3538,27 @@ cat("Macro F1-score:", round(macro_f1_test, 3), "\n")
 
 ```{.python}
 # Compute the performance metrics
+class_labels = range(len(y_test.cat.categories))
+
 acc_test = accuracy_score(y_test.cat.codes, y_pred_test)
-recall_test = recall_score(y_test.cat.codes, y_pred_test, average='macro')
-# Average F1 only over the classes the model actually predicts, so a
-# never-predicted class (undefined precision) is dropped rather than
-# counted as 0 — matching caret's byClass F1 with na.rm = TRUE in the R tab.
-predicted_labels = np.unique(y_pred_test)
-f1_test = f1_score(
+
+recall_test = recall_score(
     y_test.cat.codes,
     y_pred_test,
-    labels=range(4),
+    labels=class_labels,
     average="macro",
     zero_division=0
 )
+
+# Include all response categories in the macro F1-score
+f1_test = f1_score(
+    y_test.cat.codes,
+    y_pred_test,
+    labels=class_labels,
+    average="macro",
+    zero_division=0
+)
+
 print(f"Overall Accuracy: {acc_test:.3f}")
 print(f"Macro Recall: {recall_test:.3f}")
 print(f"Macro F1-score: {f1_test:.3f}")
@@ -3355,24 +3590,32 @@ cat("Macro F1-score:", round(macro_f1_test, 3), "\n")
 #| echo: false
 #| message: false
 #| warning: false
+# Compute the performance metrics
+class_labels = range(len(y_test.cat.categories))
+
 acc_test = accuracy_score(y_test.cat.codes, y_pred_test)
-recall_test = recall_score(y_test.cat.codes, y_pred_test, average='macro')
-# Average F1 only over the classes the model actually predicts, so a
-# never-predicted class (undefined precision) is dropped rather than
-# counted as 0 — matching caret's byClass F1 with na.rm = TRUE in the R tab.
-predicted_labels = np.unique(y_pred_test)
-f1_test = f1_score(
+
+recall_test = recall_score(
     y_test.cat.codes,
     y_pred_test,
-    labels=range(4),
+    labels=class_labels,
     average="macro",
     zero_division=0
 )
+
+# Include all response categories in the macro F1-score
+f1_test = f1_score(
+    y_test.cat.codes,
+    y_pred_test,
+    labels=class_labels,
+    average="macro",
+    zero_division=0
+)
+
 print(f"Overall Accuracy: {acc_test:.3f}")
 print(f"Macro Recall: {recall_test:.3f}")
 print(f"Macro F1-score: {f1_test:.3f}")
 ```
-
 :::
 
 As the coefficient estimates used to produce these predictions come entirely from the training data, the measures computed on the held-out test set estimate the model's **out-of-sample** predictive performance, whereas the corresponding measures computed on the training data are in-sample measures. @tbl-train-test-metrics places the two sets of measures side by side.
@@ -3385,20 +3628,32 @@ As the coefficient estimates used to produce these predictions come entirely fro
 
 : Classification-based measures of the Multinomial Logistic regression model, computed on the training data used for estimation and on the held-out test data. {#tbl-train-test-metrics}
 
-The three measures change very little between the two columns, and that comparison is the one that matters for the **predictive inquiry**. Since the coefficient estimates were obtained from the training data alone, a substantial deterioration from the training column to the testing column would be evidence of overfitting, and no such evidence is present. The model therefore generalizes to commuters that it has not encountered about as well as it describes the commuters it was fitted on. This is a statement about the stability of the model rather than about the quality of its predictions. Overall accuracy is dominated by the correct `Car` and `Public_Transit` predictions, which together account for the large majority of the test-set observations, whereas macro recall and the macro F1-score weight all four transport modes equally and are relatively lower. To conclude the predictive inquiry, our classification model distinguishes `Car` from `Public_Transit` at the accuracy reported in @tbl-train-test-metrics, but it does not effectively recover the true `Bicycle` or `Walking` commuters, so it should not be relied upon if the main goal is to predict either of these transport modes.
+The three measures are relatively similar between the training and testing sets. Since the coefficient estimates were obtained from the training data alone, a substantial deterioration in performance on the test set could indicate overfitting. Although we do not observe such a deterioration here, this does not establish the absence of overfitting.
+
+Overall accuracy is dominated by the correct `Car` and `Public_Transit` predictions, which together account for the large majority of the test-set observations, whereas macro recall and the macro F1-score weight all four transport modes equally and are considerably lower.
+
+To conclude the predictive inquiry, the model achieves an overall test-set accuracy of `r 100.0*round(overall_accuracy_test, 3)`%. However, its classification performance varies considerably across response categories. In particular, it does not effectively identify `Bicycle` or `Walking` commuters. Therefore, the model may not be suitable for applications in which accurately identifying these minority categories is important.
+
+To put the predictive performance into perspective, we can compare our model against a simple baseline classifier that always predicts the most frequent response category in the training data, regardless of the regressor values. In our case study, this category is `Public_Transit`.
+
+The baseline classifier achieves a test-set accuracy of `r round(100 * baseline_accuracy, 1)`%. Our fitted Multinomial Logistic regression model improves upon this baseline by `r round(100 * (overall_accuracy_test - baseline_accuracy), 1)` percentage points. This suggests that the regressors provide useful predictive information beyond the marginal distribution of the response variable. Nevertheless, the model's ability to classify minority categories remains limited.
 
 ::: {.Tip}
 ::::{.Tip-header}
 Tip on Class Imbalance and Prediction
 ::::
 ::::{.Tip-container}
-The low recall of `Walking` and `Bicycle` in the test set follows from the structure of the MLE solution under class imbalance. Differentiating the log-likelihood function in @eq-log-likelihood-multinomial with respect to the intercept $\beta_0^{(j,1)}$ of a non-baseline category $j$ and setting the partial derivative to zero yields the following equation:
+The maximum likelihood estimating equations provide some insight into the relationship between class imbalance and fitted probabilities. Differentiating the log-likelihood function in @eq-log-likelihood-multinomial with respect to the intercept $\beta_{0,j}$ of a non-baseline category $j$ and setting the partial derivative to zero yields the following equation:
 
 $$
 \sum_{i=1}^n \hat{p}_{i,j} = \sum_{i=1}^n y_{i,j} = n_j,
 $$
 
-where $n_j$ is the number of observations in category $j$ in the train set. Consequently, the fitted probabilities of each category average exactly its sample proportion in the train set, which is approximately $3.9\%$ for `Bicycle` and approximately $2.1\%$ for `Walking`. Since the classification rule assigns each observation to the category with the highest fitted probability, a minority category is predicted only when the regressors raise its fitted probability well above its small sample proportion, and the estimated slope coefficients do not produce a shift of that magnitude for any regressor values observed in the test set. `Bicycle` never attains the maximum fitted probability for the regressor values observed in the test set, due to which `Bicycle` is never predicted in the confusion matrix above.
+where $n_j$ is the number of observations in category $j$ in the train set. Assuming a finite maximum likelihood solution, the fitted probabilities for each category average exactly its observed sample proportion in the train set (up to numerical optimization error), which is approximately $3.9\%$ for `Bicycle` and $2.1\%$ for `Walking`.
+
+However, this does not necessarily imply poor classification performance for minority categories. Classification performance also depends on how well the regressors distinguish between response categories.
+
+Under the highest-probability classification rule, `Bicycle` is never predicted in our test set because its predicted probability never exceeds those of all other categories simultaneously.
 ::::
 :::
 
@@ -3408,9 +3663,13 @@ where $n_j$ is the number of observations in category $j$ in the train set. Cons
 Tip on Upsampling
 ::::
 ::::{.Tip-container}
-One common response to the behaviour described above is to rebalance the training set before fitting. **Upsampling** draws minority category observations with replacement until every category is represented equally, which can be done with `upSample()` from the `caret` package in `R` or with the resampling classes provided by the `imblearn` library in `Python`. The effect on the fitted model follows directly from the estimating equation for the intercepts. Since this equation forces the fitted probabilities of each category to average exactly its sample proportion in the data used for estimation, equalizing the category counts raises this average to $1/K$ for every category, assuming that there are $K$ categories in total. The minority categories therefore start from a far higher baseline fitted probability and are able to attain the maximum for a much wider range of regressor values, which typically increases their recall and allows categories that were never predicted at all to appear in the confusion matrix.
+One common approach to addressing class imbalance is to rebalance the training set before fitting the model. **Upsampling** draws minority category observations with replacement to increase their representation in the training data. This can be done using `upSample()` from the `caret` package in `R` or the resampling methods provided by the `imblearn` library in `Python`.
 
-Note that upsampling adds no new information because the replicated observations are copies of those already present in the dataset. More importantly, the fitted probabilities produced by a model estimated on a balanced training set can no longer estimate the conditional probabilities in the original population, so gains in recall for the minority categories are generally accompanied by losses in precision and by predicted probabilities that are no longer calibrated.
+If the category counts are equalized, the maximum likelihood estimating equations imply that the average fitted probability for each category becomes $1/m$ in the balanced training set, assuming a finite maximum likelihood solution. This may increase the likelihood of predicting minority categories and improve their recall, although such improvements are not guaranteed.
+
+Note that upsampling adds no new independent information because the replicated observations are copies of those already present in the dataset. Moreover, changing the category proportions in the training data may affect the calibration of the predicted probabilities in the original population. Improvements in recall for minority categories may also come at the expense of precision or overall accuracy.
+
+Upsampling should only be applied to the training data, while the test set should retain its original category distribution to provide a representative assessment of predictive performance.
 ::::
 :::
 
