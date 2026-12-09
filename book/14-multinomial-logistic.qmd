@@ -268,7 +268,7 @@ The dataset used in this chapter is a synthetic dataset from the [cookbook](http
 
 ### The Dataset
 
-Our dataset captures various characteristics of commuters and each commuter's primary mode of transport. Each row represents a commuter, and the columns describe different characteristics. @tbl-variables provides the relevant details for the response variable and the regressors in this dataset - namely, mode of transport, commute distance, age, car availability, and whether the individual commutes during weekends. Note that we also indicate the **coding names** of all the variables involved in the last column.
+Our dataset captures various characteristics of commuters and each commuter's primary mode of transport. Each row represents a commuter, and the columns describe different characteristics. @tbl-variables provides the relevant details for the response variable and the regressors in this dataset - namely, mode of transport, commute distance, age, car availability, and whether the individual commutes during weekends. Note that we also indicate the **coding names** of all the variables involved in the last column (note that this is a simulated dataset for the purpose of teaching).
 
 | Variable | Description | Type | Scale | Model Role | Coding Name |
 |---|---|---|---|---|---|---|
@@ -467,15 +467,6 @@ print(f"Test set size: {len(test_set)}")
 
 :::
 
-::: {.Heads-up}
-:::: {.Heads-up-header}
-Heads-up on keeping `R` and `Python` aligned after the split!
-::::
-:::: {.Heads-up-container}
-Using the same seed and split proportion in `R` and `Python` does not guarantee that the random splits will contain identical rows. This is not an error. The two ecosystems use different splitting functions and pseudo-random number generators. Therefore, for the rest of this chapter, we use the `R`-generated train and test sets as a common reference to ensure consistent coding outputs.
-::::
-:::
-
 ::: {.panel-tabset}
 
 ## **`R` Output**
@@ -511,6 +502,15 @@ print(f"train set size: {len(train_set)}")
 print(f"Test set size: {len(test_set)}")
 ```
 
+:::
+
+::: {.Heads-up}
+:::: {.Heads-up-header}
+Heads-up on keeping `R` and `Python` aligned after the split!
+::::
+:::: {.Heads-up-container}
+Using the same seed and split proportion in `R` and `Python` does not guarantee that the random splits will contain identical rows. This is not an error. The two ecosystems use different splitting functions and pseudo-random number generators. Therefore, for the rest of this chapter, we use the `R`-generated train and test sets as a common reference to ensure consistent coding outputs.
+::::
 :::
 
 Before diving into data modelling, it is crucial to develop a deep understanding of the relationships between variables in the dataset. We will use the **training data only** to describe the response, examine the commuter characteristics, and identify patterns that may be informative for later model specifications and diagnostic checks. The Exploratory Data Analysis (EDA) stage helps us visualize and summarize the data, uncover patterns, detect anomalies, and test key assumptions that will inform our modelling decisions. Let's recall that there are two types of regressors: **continuous** and **categorical**.
@@ -2721,7 +2721,7 @@ for col in ['has_car_available', 'weekend_commuter']:
 
 # Fit Multinomial Logistic regression
 model = sm.MNLogit(y, X_numeric)
-multinom_fit = model.fit()
+multinom_test = model.fit()
 
 # Recover the category labels assigned by the model
 ynames = multinom_fit.model._ynames_map
@@ -2733,13 +2733,13 @@ multinom_table = pd.concat(
     [
         pd.DataFrame({
             "Category": category,
-            "Term": multinom_fit.params.index,
-            "Estimate": multinom_fit.params.iloc[:, i].values,
-            "Standard error": multinom_fit.bse.iloc[:, i].values,
-            "Wald statistic": multinom_fit.tvalues.iloc[:, i].values,
-            "p-value": multinom_fit.pvalues.iloc[:, i].values,
+            "Term": multinom_test.params.index,
+            "Estimate": multinom_test.params.iloc[:, i].values,
+            "Standard error": multinom_test.bse.iloc[:, i].values,
+            "Wald statistic": multinom_test.tvalues.iloc[:, i].values,
+            "p-value": multinom_test.pvalues.iloc[:, i].values,
             "Decision": np.where(
-                multinom_fit.pvalues.iloc[:, i].values < 0.05,
+                multinom_test.pvalues.iloc[:, i].values < 0.05,
                 "Reject H0",
                 "Fail to reject H0"
             ),
@@ -2821,10 +2821,10 @@ for col in ['has_car_available', 'weekend_commuter']:
 
 # Fit Multinomial Logistic regression
 model = sm.MNLogit(y, X_numeric)
-multinom_fit = model.fit()
+multinom_test = model.fit()
 
 # Recover the category labels assigned by the model
-ynames = multinom_fit.model._ynames_map
+ynames = multinom_test.model._ynames_map
 non_baseline = [ynames[i] for i in range(1, len(ynames))]
 
 # Collect the estimates for each non-baseline category,
@@ -2833,13 +2833,13 @@ multinom_table = pd.concat(
     [
         pd.DataFrame({
             "Category": category,
-            "Term": multinom_fit.params.index,
-            "Estimate": multinom_fit.params.iloc[:, i].values,
-            "Standard error": multinom_fit.bse.iloc[:, i].values,
-            "Wald statistic": multinom_fit.tvalues.iloc[:, i].values,
-            "p-value": multinom_fit.pvalues.iloc[:, i].values,
+            "Term": multinom_test.params.index,
+            "Estimate": multinom_test.params.iloc[:, i].values,
+            "Standard error": multinom_test.bse.iloc[:, i].values,
+            "Wald statistic": multinom_test.tvalues.iloc[:, i].values,
+            "p-value": multinom_test.pvalues.iloc[:, i].values,
             "Decision": np.where(
-                multinom_fit.pvalues.iloc[:, i].values < 0.05,
+                multinom_test.pvalues.iloc[:, i].values < 0.05,
                 "Reject H0",
                 "Fail to reject H0"
             ),
@@ -3635,6 +3635,16 @@ Overall accuracy is dominated by the correct `Car` and `Public_Transit` predicti
 To conclude the predictive inquiry, the model achieves an overall test-set accuracy of `r 100.0*round(overall_accuracy_test, 3)`%. However, its classification performance varies considerably across response categories. In particular, it does not effectively identify `Bicycle` or `Walking` commuters. Therefore, the model may not be suitable for applications in which accurately identifying these minority categories is important.
 
 To put the predictive performance into perspective, we can compare our model against a simple baseline classifier that always predicts the most frequent response category in the training data, regardless of the regressor values. In our case study, this category is `Public_Transit`.
+
+```{r}
+#| echo: false
+
+majority_class <- names(which.max(table(train_set$transport_mode)))
+
+baseline_accuracy <- mean(
+  test_set$transport_mode == majority_class
+)
+```
 
 The baseline classifier achieves a test-set accuracy of `r round(100 * baseline_accuracy, 1)`%. Our fitted Multinomial Logistic regression model improves upon this baseline by `r round(100 * (overall_accuracy_test - baseline_accuracy), 1)` percentage points. This suggests that the regressors provide useful predictive information beyond the marginal distribution of the response variable. Nevertheless, the model's ability to classify minority categories remains limited.
 
