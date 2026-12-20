@@ -3857,7 +3857,7 @@ Question 14.4
 ::::{.Question-container}
 **Short Answer**
 
-If a Multinomial Logistic regression model has $m$ response categories and one category is chosen as the baseline, how many logit link functions must be estimated? In the chapter's transportation example with four categories and `Car` as the baseline, how many link functions are there?
+If a Multinomial Logistic regression model has $m$ response categories and one category is chosen as the baseline, how many baseline-category logit equations are required? In the chapter's transportation example with four categories and `Car` as the baseline, how many such equations are there?
 ::::
 :::
 
@@ -3872,7 +3872,7 @@ Answer 14.4
 
 **Rationale:**
 
-The model estimates $m - 1$ logit link functions, one for each non-baseline category compared to the baseline. With four transport categories and `Car` as the baseline, there are three link functions: `Public_Transit` versus `Car`, `Bicycle` versus `Car`, and `Walking` versus `Car`.
+The model has $m - 1$ baseline-category logit equations, with a separate coefficient vector estimated for each non-baseline category compared to the baseline. With four transport categories and `Car` as the baseline, there are three link functions: `Public_Transit` versus `Car`, `Bicycle` versus `Car`, and `Walking` versus `Car`.
 
 </details>
 ::::
@@ -4004,7 +4004,7 @@ Answer 14.8
 
 **Answer:**
 
-A positive coefficient means that longer commute distance is associated with higher log odds of choosing `Public_Transit` rather than `Car`, **holding other variables fixed**. Equivalently, for a one-unit increase in commute distance, the odds of `Public_Transit` relative to `Car` increase by a multiplicative factor of $\exp(\hat{\beta})$.
+A positive coefficient means that longer commute distance is associated with higher log odds of choosing `Public_Transit` rather than `Car`, **holding other variables fixed**. Equivalently, for a one-kilometre increase in commute distance, the odds of choosing `Public_Transit` relative to `Car` are multiplied by $\exp(\hat{\beta})$. This does not necessarily imply an increase in the probability of choosing `Public_Transit`.
 
 </details>
 ::::
@@ -4042,7 +4042,7 @@ Answer 14.9
 
 **Rationale:**
 
-The raw coefficient is on the **log-odds** scale. Exponentiating it gives an **odds ratio**, which describes the multiplicative change in the odds of a non-baseline category relative to the baseline for a one-unit increase in the predictor, holding other variables fixed.
+A slope coefficient represents the change in the log odds of a non-baseline category relative to the baseline category for a one-unit increase in the corresponding regressor, holding other variables fixed. Exponentiating this coefficient gives an **odds ratio**, which represents the multiplicative change in these relative odds, not in the category probability.
 
 </details>
 ::::
@@ -4120,7 +4120,7 @@ Which statement best describes the **independence** assumption in the chapter's 
 
 **A.** Every person must have exactly the same predicted probability for each transport mode.
 
-**B.** Each observation should represent an independently sampled individual's transport choice, with response categories that are mutually exclusive and exhaustive.
+**B.** The observed transport choices of different individuals are independent, conditional on the regressors.
 
 **C.** The predictors must be independent of the response variable.
 
@@ -4141,7 +4141,7 @@ Answer 14.11
 
 **Rationale:**
 
-The independence assumption concerns the sampled observations and the structure of the response categories. Each person should contribute one independent observation, and each response should fall into exactly one of the available categories.
+The independence assumption concerns the independence of observations conditional on the regressors. The requirement that response categories be mutually exclusive and exhaustive is a separate condition concerning the structure of the response variable.
 
 </details>
 ::::
@@ -4169,7 +4169,9 @@ Answer 14.12
 
 **Rationale:**
 
-Factorizing these variables tells the software to treat them as **categorical** rather than continuous numeric variables. This is especially important for `transport_mode`, which defines the response categories, and for binary predictors such as `has_car_available` and `weekend_commuter`, which should be represented through category indicators or codes rather than interpreted as arbitrary continuous measurements. In coding terms, factors in `R` determine the available levels and the reference category used in the model matrix. In `Python`, converting to categorical variables or creating dummy variables with `pd.get_dummies()` serves the same purpose: it makes the category labels explicit and controls which indicator columns are included in the model. Without this step, software may treat categories as raw numbers or may choose an unintended baseline.
+Encoding these variables as categorical ensures that the software recognizes their category structure. This is especially important for `transport_mode`, which defines the response categories. Binary regressors such as `has_car_available` and `weekend_commuter` can be represented using 0/1 indicator variables.
+
+In `R`, factors allow the specification of category levels and reference categories. In `Python`, categorical data types allow us to specify category levels, while functions such as `pd.get_dummies()` create indicator variables. Appropriate encoding helps ensure that the intended reference categories are used when fitting and interpreting the model.
 
 </details>
 ::::
@@ -4186,7 +4188,7 @@ How are the coefficients in a Multinomial Logistic regression model estimated in
 
 **A.** By minimizing the sum of squared residuals, exactly as in OLS.
 
-**B.** By maximum likelihood estimation, using an iterative procedure such as Newton-Raphson or IRLS.
+**B.** By maximum likelihood estimation, using an iterative numerical optimization algorithm.
 
 **C.** By choosing the coefficients that make every predicted class correct.
 
@@ -4207,7 +4209,7 @@ Answer 14.13
 
 **Rationale:**
 
-Multinomial Logistic regression uses **maximum likelihood estimation**. Since the likelihood equations do not usually have a simple closed-form solution, the chapter describes iterative estimation through Newton-Raphson or IRLS.
+Multinomial Logistic regression uses **maximum likelihood estimation**. Since the likelihood equations generally do not have a closed-form solution, iterative numerical optimization algorithms are used. In this chapter, `R` uses the BFGS algorithm, whereas `Python` uses the Newton–Raphson algorithm.
 
 </details>
 ::::
@@ -4265,6 +4267,8 @@ Answer 14.15
 
 Downsampling reduces the number of observations in the majority class so the classes are more balanced, but it can throw away useful data. Upsampling increases the number of minority-class observations, often by resampling with replacement, but it can increase the risk of overfitting to repeated minority cases. In practice, this choice depends on the goal of the analysis. If a transit planner mostly cares about overall accuracy, keeping the observed class distribution may be reasonable. If the planner also needs to identify less common choices such as walking or bicycling, balancing methods may help the model pay more attention to those smaller groups, even if overall accuracy decreases.
 
+When used for predictive purposes, these resampling methods should only be applied to the training set. Changing the class distribution can affect the estimated category probabilities, and upsampling does not create new independent observations. Therefore, standard errors and confidence intervals obtained from an upsampled dataset should not be interpreted as if all observations were independent.
+
 </details>
 ::::
 :::
@@ -4276,7 +4280,7 @@ Question 14.16
 ::::{.Question-container}
 **Short Answer**
 
-In the chapter's training-set evaluation, accuracy is around 69.6% but macro recall is much lower. What does this pattern suggest about the model's classification performance?
+In the chapter's training-set evaluation, the overall accuracy is approximately 73.9%, whereas the macro recall is 43.3%. What does this pattern suggest about the model's classification performance?
 ::::
 :::
 
@@ -4348,7 +4352,7 @@ Question 14.18
 ::::{.Question-container}
 **Short Answer**
 
-Suppose an exponentiated 95% confidence interval for an odds ratio is $(0.82, 1.24)$ for the `Bicycle` versus `Car` comparison, where `Car` is the baseline category. At the 5% significance level, would this provide strong evidence that the predictor changes the odds of choosing `Bicycle` rather than `Car`? Why or why not?
+Suppose a 95% Wald confidence interval for an odds ratio is $(0.82, 1.24)$ for the `Bicycle` versus `Car` comparison, where `Car` is the baseline category. At the 5% significance level, is there sufficient evidence of an association between the regressor and the relative odds of choosing `Bicycle` rather than `Car`? Why or why not?
 ::::
 :::
 
@@ -4363,7 +4367,7 @@ Answer 14.18
 
 **Rationale:**
 
-No. Because the confidence interval includes 1, the data are compatible with no multiplicative change in the odds for that category comparison at the 5% significance level. In this context, the interval says that the predictor could plausibly decrease the odds of choosing the non-baseline category `Bicycle` rather than the baseline category `Car`, increase those odds, or have essentially no effect. This would usually correspond to a p-value greater than 0.05 for the associated coefficient.
+No. Because the confidence interval includes 1, we fail to reject the null hypothesis that the odds ratio equals 1 at the 5% significance level. The interval includes values corresponding to both lower and higher relative odds. However, this does not establish the absence of an association.
 
 </details>
 ::::
@@ -4392,6 +4396,37 @@ Answer 14.19
 **Rationale:**
 
 For a university dining study, an inferential objective could be to estimate how `weekly_food_budget` or `has_meal_plan` is associated with the odds of choosing `Food_Delivery`, `Packed_Lunch`, or `Fast_Food` relative to `Cafeteria`. A predictive objective could be to use a student's budget, schedule, distance from home, meal-plan status, and dietary restriction status to classify their most likely lunch choice, then evaluate the classifier with a confusion matrix, accuracy, macro recall, and macro F1.
+
+</details>
+::::
+:::
+
+
+::: {.Question}
+::::{.Question-header}
+Question 14.20
+::::
+::::{.Question-container}
+**True or False**
+
+Under the Independence of Irrelevant Alternatives (IIA) assumption, introducing a new transport option, such as `Train`, does not change the relative odds of choosing `Car` rather than `Bicycle`, holding the relevant regressors and model coefficients fixed.
+::::
+:::
+
+::: {.Answer}
+::::{.Answer-header}
+Answer 14.20
+::::
+::::{.Answer-container}
+<details>
+
+<summary><strong>Click here to reveal the answer!</strong></summary>
+
+**Correct answer:** True.
+
+**Rationale:**
+
+Under the IIA assumption, the relative odds between two response categories do not depend on the presence or characteristics of other alternatives, holding the relevant regressors and model coefficients fixed. However, introducing a new alternative can change the individual category probabilities.
 
 </details>
 ::::
