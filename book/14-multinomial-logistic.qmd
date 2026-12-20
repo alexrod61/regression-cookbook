@@ -4432,9 +4432,7 @@ Under the IIA assumption, the relative odds between two response categories do n
 ::::
 :::
 
-### Coding Question
-
-### Problem 1 {.unnumbered}
+### Case Study
 
 In this problem, you will investigate a dataset of surveyed students and their usual lunch choices on campus.
 Each student was asked about their weekly food budget, the amount of time they usually have between classes, their distance from home, whether they have a campus meal plan, whether they have a dietary restriction, and which lunch option they usually choose. These variables are stored as `weekly_food_budget`, `time_between_classes`, `distance_from_home`, `has_meal_plan`, `dietary_restriction`, and `lunch_choice`, respectively. Below is a full breakdown of the variables:
@@ -4448,19 +4446,26 @@ Each student was asked about their weekly food budget, the amount of time they u
 | **dietary_restriction** | Whether the student has a dietary restriction. Categorical: `Yes` or `No`. |
 | **lunch_choice** | The student's usual lunch choice. Categorical: `Cafeteria`, `Packed_Lunch`, `Food_Delivery`, or `Fast_Food`. |
 
-A campus dining office wants to understand how student schedules, budgets, and constraints shape lunch choices. They are also interested in whether these variables can be used to predict a student's most likely lunch option.
+#### A. Study Design {.unnumbered}
 
-To answer this, the questions below will guide you through a Multinomial Logistic regression analysis on this data. Specifically, by the end of these questions, you will be able to answer the following concrete questions:
-1. How are `weekly_food_budget`, `has_meal_plan`, and `dietary_restriction` associated with lunch choice?
-2. Can we predict whether a student is most likely to choose `Cafeteria`, `Packed_Lunch`, `Food_Delivery`, or `Fast_Food`?
-3. How should we think about prediction quality when one lunch category is much more common than the others?
+A campus dining office wants to understand how student schedules, budgets, and constraints are associated with lunch choices. They are also interested in whether these variables can be used to predict a student's most likely lunch option.
 
-### A. Data Collection and Wrangling {.unnumbered}
+To address these objectives, the following questions will guide you through a Multinomial Logistic regression analysis of the data.
 
-1. Read in the data from `problem-1-data.csv`, checking for any missing entries.
-2. Convert the categorical variables to factors in `R` or categorical variables in `Python`.
-3. Drop rows with missing entries, then split the dataset into training and test sets.
-4. Check the training-set class counts for `lunch_choice`. Is the response balanced?
+**Inferential inquiry:**
+
+- How are `weekly_food_budget`, `has_meal_plan`, and `dietary_restriction` associated with students' lunch choices, holding the other regressors fixed?
+
+**Predictive inquiry:**
+
+- How accurately can we predict a student's usual lunch choice using the available regressors?
+- How does the model's predictive performance compare with a majority-class baseline, particularly when some lunch choices are much less common than others?
+
+#### B. Data Collection and Wrangling {.unnumbered}
+
+1. Read in the data from `problem-1-data.csv` and check for missing entries.
+2. Remove observations with missing entries and report how many observations were removed.
+3. Convert the categorical variables to appropriate data types, specifying `Cafeteria` as the baseline response category and `No` as the reference level for the binary regressors.
 
 <details>
 <summary><strong>Click to reveal answer</strong></summary>
@@ -4474,26 +4479,27 @@ library(nnet)
 library(caret)
 library(broom)
 
-df <- read_csv("./14-multinomial-logistic_files/simulations/problem-1-data.csv")
+df <- read_csv("data/chp14-case-study-data.csv")
 
 print(colSums(is.na(df)))
 
-df <- df %>%
-  drop_na() %>%
+n_before <- nrow(df)
+
+df <- df |>
+  drop_na() |>
   mutate(
-    lunch_choice = factor(lunch_choice,
-                          levels = c("Cafeteria", "Packed_Lunch",
-                                     "Food_Delivery", "Fast_Food")),
+    lunch_choice = factor(
+      lunch_choice,
+      levels = c("Cafeteria", "Packed_Lunch",
+                 "Food_Delivery", "Fast_Food")
+    ),
     has_meal_plan = factor(has_meal_plan, levels = c("No", "Yes")),
     dietary_restriction = factor(dietary_restriction, levels = c("No", "Yes"))
   )
 
-set.seed(1411)
-train_id <- sample(seq_len(nrow(df)), size = floor(0.8 * nrow(df)))
-train_set <- df[train_id, ]
-test_set <- df[-train_id, ]
+stopifnot(!anyNA(df))
 
-table(train_set$lunch_choice)
+cat("Observations removed:", n_before - nrow(df), "\n")
 ```
 
 ## **`Python` Code**
@@ -4505,68 +4511,136 @@ import statsmodels.api as sm
 from sklearn.metrics import confusion_matrix, accuracy_score, recall_score, f1_score, log_loss
 from sklearn.utils import resample
 
-df = pd.read_csv("./14-multinomial-logistic_files/simulations/problem-1-data.csv")
+df = pd.read_csv("data/chp14-case-study-data.csv")
 
 print(df.isnull().sum())
 
-levels = ["Cafeteria", "Packed_Lunch", "Food_Delivery", "Fast_Food"]
+n_before = len(df)
+
 df = df.dropna().copy()
+
+levels = ["Cafeteria", "Packed_Lunch", "Food_Delivery", "Fast_Food"]
+
 df["lunch_choice"] = pd.Categorical(df["lunch_choice"], categories=levels)
 df["has_meal_plan"] = pd.Categorical(df["has_meal_plan"], categories=["No", "Yes"])
 df["dietary_restriction"] = pd.Categorical(df["dietary_restriction"], categories=["No", "Yes"])
 
-train_set = df.sample(frac=0.8, random_state=1411)
-test_set = df.drop(train_set.index)
+assert not df.isna().any().any()
 
-print(train_set["lunch_choice"].value_counts())
+print("Observations removed:", n_before - len(df))
 ```
 
 :::
-There are a small number of missing values in `weekly_food_budget` and `time_between_classes`, so dropping incomplete rows is reasonable here. The training set is not balanced: `Cafeteria` is the most common choice, while `Fast_Food`, `Packed_Lunch`, and `Food_Delivery` are less frequent.
+
+For simplicity, we proceed with a complete-case analysis in this exercise. However, removing observations with missing entries may introduce bias depending on the missing-data mechanism.
 </details>
 
-### B. Exploratory Data Analysis {.unnumbered}
+#### C. Exploratory Data Analysis {.unnumbered}
 
-1. Plot the distribution of `lunch_choice`.
-2. Plot `weekly_food_budget` by `lunch_choice`. Which choices tend to have higher budgets?
-3. Plot lunch choice proportions by `has_meal_plan`.
-4. Plot lunch choice proportions across binned values of `time_between_classes`. Do the patterns look perfectly linear?
+1. Randomly split the dataset into training (80%) and testing (20%) sets.
+2. Examine the distribution of `lunch_choice` in both sets. Are all response categories represented? Is the response balanced?
+3. Plot the distribution of `lunch_choice` in the training set.
+4. Plot `weekly_food_budget` and `distance_from_home` by `lunch_choice`. What patterns do you observe?
+5. Plot lunch choice proportions by `has_meal_plan` and `dietary_restriction`.
+6. Plot lunch choice proportions across binned values of `time_between_classes`. Describe the observed patterns.
 
 <details>
 <summary><strong>Click to reveal answer</strong></summary>
 
 ::: {.panel-tabset}
+
 ## **`R` Code**
+
 ```{r}
+set.seed(1411)
+
+train_id <- sample(seq_len(nrow(df)), size = floor(0.8 * nrow(df)))
+
+train_set <- df[train_id, ]
+test_set <- df[-train_id, ]
+
+table(train_set$lunch_choice)
+table(test_set$lunch_choice)
+
+# Distribution of the response variable
 ggplot(train_set, aes(x = lunch_choice, fill = lunch_choice)) +
   geom_bar() +
   theme_minimal() +
-  labs(x = "Lunch choice", y = "Count", title = "Distribution of lunch choice")
+  labs(x = "Lunch choice", y = "Count",
+       title = "Distribution of lunch choice")
 
-ggplot(train_set, aes(x = lunch_choice, y = weekly_food_budget, fill = lunch_choice)) +
+# Weekly food budget by lunch choice
+ggplot(train_set, aes(x = lunch_choice, y = weekly_food_budget,
+                      fill = lunch_choice)) +
   geom_boxplot(alpha = 0.7) +
   theme_minimal() +
-  labs(x = "Lunch choice", y = "Weekly food budget")
+  labs(x = "Lunch choice", y = "Weekly food budget (dollars)")
 
+# Distance from home by lunch choice
+ggplot(train_set, aes(x = lunch_choice, y = distance_from_home,
+                      fill = lunch_choice)) +
+  geom_boxplot(alpha = 0.7) +
+  theme_minimal() +
+  labs(x = "Lunch choice", y = "Distance from home (km)")
+
+# Lunch choice proportions by meal plan status
 ggplot(train_set, aes(x = has_meal_plan, fill = lunch_choice)) +
   geom_bar(position = "fill") +
   theme_minimal() +
-  labs(x = "Has meal plan", y = "Proportion", fill = "Lunch choice")
+  labs(x = "Has meal plan", y = "Proportion",
+       fill = "Lunch choice")
 
-train_set %>%
-  mutate(time_bin = cut(time_between_classes, breaks = seq(0, 160, by = 20))) %>%
-  count(time_bin, lunch_choice) %>%
-  group_by(time_bin) %>%
-  mutate(prop = n / sum(n)) %>%
-  ggplot(aes(x = time_bin, y = prop, color = lunch_choice, group = lunch_choice)) +
+# Lunch choice proportions by dietary restriction
+ggplot(train_set, aes(x = dietary_restriction, fill = lunch_choice)) +
+  geom_bar(position = "fill") +
+  theme_minimal() +
+  labs(x = "Dietary restriction", y = "Proportion",
+       fill = "Lunch choice")
+
+# Lunch choice proportions across time intervals
+train_set |>
+  mutate(time_bin = cut(
+    time_between_classes,
+    breaks = c(-Inf, seq(20, 160, by = 20), Inf)
+  )) |>
+  count(time_bin, lunch_choice, .drop = FALSE) |>
+  group_by(time_bin) |>
+  filter(sum(n) > 0) |>
+  mutate(prop = n / sum(n)) |>
+  ungroup() |>
+  ggplot(aes(x = time_bin, y = prop,
+             color = lunch_choice, group = lunch_choice)) +
   geom_point() +
   geom_line() +
   theme_minimal() +
-  labs(x = "Time between classes", y = "Proportion", color = "Lunch choice")
+  labs(x = "Time between classes (minutes)",
+       y = "Proportion", color = "Lunch choice") +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
 ```
 
 ## **`Python` Code**
+
 ```{python}
+# Use the same data split generated in R
+train_set = r.train_set.reset_index(drop=True)
+test_set = r.test_set.reset_index(drop=True)
+
+# Preserve the intended category levels
+for split in (train_set, test_set):
+    split["lunch_choice"] = pd.Categorical(
+        split["lunch_choice"], categories=levels
+    )
+    split["has_meal_plan"] = pd.Categorical(
+        split["has_meal_plan"], categories=["No", "Yes"]
+    )
+    split["dietary_restriction"] = pd.Categorical(
+        split["dietary_restriction"], categories=["No", "Yes"]
+    )
+
+print(train_set["lunch_choice"].value_counts())
+print(test_set["lunch_choice"].value_counts())
+
+# Distribution of the response variable
 counts = train_set["lunch_choice"].value_counts().reindex(levels)
 plt.figure()
 plt.bar(counts.index, counts.values)
@@ -4576,284 +4650,952 @@ plt.ylabel("Count")
 plt.xticks(rotation=20)
 plt.show()
 
+# Weekly food budget by lunch choice
 budget_groups = [
     train_set.loc[train_set["lunch_choice"] == level, "weekly_food_budget"]
     for level in levels
 ]
+
 plt.figure()
 plt.boxplot(budget_groups)
 plt.xticks(range(1, len(levels) + 1), levels, rotation=20)
 plt.xlabel("Lunch choice")
-plt.ylabel("Weekly food budget")
+plt.ylabel("Weekly food budget (dollars)")
 plt.show()
 
-meal_props = pd.crosstab(train_set["has_meal_plan"], train_set["lunch_choice"], normalize="index")
-x = np.arange(len(meal_props.index))
-bottom = np.zeros(len(meal_props.index))
+# Distance from home by lunch choice
+distance_groups = [
+    train_set.loc[train_set["lunch_choice"] == level, "distance_from_home"]
+    for level in levels
+]
+
 plt.figure()
-for level in levels:
-    plt.bar(x, meal_props[level], bottom=bottom, label=level)
-    bottom += meal_props[level].values
-plt.xticks(x, meal_props.index)
+plt.boxplot(distance_groups)
+plt.xticks(range(1, len(levels) + 1), levels, rotation=20)
+plt.xlabel("Lunch choice")
+plt.ylabel("Distance from home (km)")
+plt.show()
+
+# Lunch choice proportions by meal plan status
+meal_props = pd.crosstab(
+    train_set["has_meal_plan"],
+    train_set["lunch_choice"],
+    normalize="index"
+).reindex(columns=levels, fill_value=0)
+
+meal_props.plot(kind="bar", stacked=True)
 plt.xlabel("Has meal plan")
 plt.ylabel("Proportion")
-plt.legend(title="Lunch choice", loc="upper center", bbox_to_anchor=(0.5, 1.18), ncol=2)
+plt.xticks(rotation=0)
+plt.legend(title="Lunch choice", loc="upper center",
+           bbox_to_anchor=(0.5, 1.18), ncol=2)
 plt.tight_layout()
 plt.show()
 
-time_bins = pd.cut(train_set["time_between_classes"], bins=np.arange(0, 161, 20))
-time_props = pd.crosstab(time_bins, train_set["lunch_choice"], normalize="index")
+# Lunch choice proportions by dietary restriction
+diet_props = pd.crosstab(
+    train_set["dietary_restriction"],
+    train_set["lunch_choice"],
+    normalize="index"
+).reindex(columns=levels, fill_value=0)
+
+diet_props.plot(kind="bar", stacked=True)
+plt.xlabel("Dietary restriction")
+plt.ylabel("Proportion")
+plt.xticks(rotation=0)
+plt.legend(title="Lunch choice", loc="upper center",
+           bbox_to_anchor=(0.5, 1.18), ncol=2)
+plt.tight_layout()
+plt.show()
+
+# Lunch choice proportions across time intervals
+time_bins = pd.cut(
+    train_set["time_between_classes"],
+    bins=np.r_[-np.inf, np.arange(20, 161, 20), np.inf]
+)
+
+time_props = pd.crosstab(
+    time_bins,
+    train_set["lunch_choice"],
+    normalize="index",
+    dropna=False
+).reindex(columns=levels, fill_value=0)
+
+time_props = time_props.loc[time_props.sum(axis=1) > 0]
+
 plt.figure()
+
 for level in levels:
-    plt.plot(time_props.index.astype(str), time_props[level], marker="o", label=level)
-plt.xlabel("Time between classes")
+    plt.plot(time_props.index.astype(str),
+             time_props[level], marker="o", label=level)
+
+plt.xlabel("Time between classes (minutes)")
 plt.ylabel("Proportion")
 plt.xticks(rotation=45)
-plt.legend(title="Lunch choice", loc="upper center", bbox_to_anchor=(0.5, 1.18), ncol=2)
+plt.legend(title="Lunch choice", loc="upper center",
+           bbox_to_anchor=(0.5, 1.18), ncol=2)
 plt.tight_layout()
 plt.show()
 ```
 
 :::
-`Cafeteria` is the most common lunch choice. Students choosing `Food_Delivery` and `Fast_Food` tend to have higher food budgets, while `Packed_Lunch` is more common among students with lower budgets or dietary restrictions. Meal-plan students are much more likely to choose `Cafeteria`. The relationship with `time_between_classes` is not perfectly linear, which is common in behavioural data.
+
+The class counts allow us to assess the extent of class imbalance and whether all response categories are represented in both the training and testing sets.
+
+The boxplots allow us to compare the distributions of weekly food budget and distance from home across lunch choices. Similarly, the stacked bar plots help us explore associations between lunch choice, meal-plan status, and dietary restrictions.
+
+The binned proportions provide an exploratory view of how lunch choices vary with time between classes. However, nonlinear patterns on the probability scale do not necessarily indicate a violation of the linearity assumption on the log-odds scale.
+
+These exploratory findings can guide the subsequent data modelling stage. However, the observed associations are marginal and do not account for the other regressors.
+
 </details>
 
-### C. Data Modelling {.unnumbered}
+#### D. Data Modelling {.unnumbered}
 
-1. Fit a Multinomial Logistic regression model predicting `lunch_choice` using all other variables. Use `Cafeteria` as the baseline class.
+1. Explain why Multinomial Logistic regression is an appropriate modelling choice for `lunch_choice`.
+2. Specify the baseline response category and the reference levels for the categorical regressors.
+3. Write the baseline-category logit equations using all five regressors. How many regression coefficients need to be estimated?
+4. Express the category probabilities using the Softmax formulation.
+5. Discuss the main assumptions of the proposed model.
+6. Explain why fitting a second model using an upsampled training set may be useful for the predictive inquiry.
+
+<details>
+<summary><strong>Click to reveal answer</strong></summary>
+
+The response variable, `lunch_choice`, is nominal with four mutually exclusive categories: `Cafeteria`, `Packed_Lunch`, `Food_Delivery`, and `Fast_Food`. Since these categories do not have a natural ordering, Multinomial Logistic regression is an appropriate modelling choice.
+
+We use `Cafeteria` as the baseline response category and `No` as the reference level for both `has_meal_plan` and `dietary_restriction`.
+
+Let $p_{i,k}$ denote the conditional probability that student $i$ chooses lunch category $k$, where
+
+- $k=0$: `Cafeteria`
+- $k=1$: `Packed_Lunch`
+- $k=2$: `Food_Delivery`
+- $k=3$: `Fast_Food`
+
+The baseline-category logit equations are given by
+
+$$
+\begin{aligned}
+\eta_i^{(k,0)}
+&= \log\left(\frac{p_{i,k}}{p_{i,0}}\right) \\
+&= \beta_0^{(k,0)}
++ \beta_1^{(k,0)}x_{i,1}
++ \beta_2^{(k,0)}x_{i,2}
++ \beta_3^{(k,0)}x_{i,3} \\
+&\quad + \beta_4^{(k,0)}x_{i,4}
++ \beta_5^{(k,0)}x_{i,5},
+\qquad k=1,2,3,
+\end{aligned}
+$$
+
+where
+
+- $x_{i,1}$ is `weekly_food_budget`,
+- $x_{i,2}$ is `time_between_classes`,
+- $x_{i,3}$ is `distance_from_home`,
+- $x_{i,4}$ is an indicator for `has_meal_plan = Yes`,
+- $x_{i,5}$ is an indicator for `dietary_restriction = Yes`.
+
+Since there are three baseline-category logit equations, each containing an intercept and five slope coefficients, the model has
+
+$$
+(4-1)(5+1)=18
+$$
+
+regression coefficients to estimate.
+
+Using the Softmax formulation, the conditional probability for each non-baseline category is
+
+$$
+p_{i,k} =
+\frac{\exp\left(\eta_i^{(k,0)}\right)}
+{1+\displaystyle\sum_{j=1}^{3}\exp\left(\eta_i^{(j,0)}\right)},
+\qquad k=1,2,3,
+$$
+
+and the conditional probability for the baseline category is
+
+$$
+p_{i,0} =
+\frac{1}
+{1+\displaystyle\sum_{j=1}^{3}\exp\left(\eta_i^{(j,0)}\right)}.
+$$
+
+These probabilities are non-negative and sum to one for each student.
+
+The main assumptions and conditions to consider include:
+
+- Independence of observations, conditional on the regressors.
+- A correctly specified relationship between the regressors and the baseline-category logits.
+- Absence of perfect multicollinearity among the regressors.
+- Absence of complete or quasi-complete separation.
+- Independence of Irrelevant Alternatives (IIA).
+
+The IIA assumption deserves particular attention because some lunch choices, such as `Fast_Food` and `Food_Delivery`, may be more closely related than others.
+
+Since the outcome classes are imbalanced, we will also consider fitting a second Multinomial Logistic regression model using an upsampled training set. This gives less frequent lunch choices greater influence during estimation and may improve their classification performance.
+
+For the inferential inquiry, we will retain the model specification based on the original, unbalanced data. The upsampled model will be considered only as a predictive alternative, since resampling changes the observed class distribution and may affect the calibration of estimated category probabilities.
+
+</details>
+
+#### E. Estimation {.unnumbered}
+
+1. Fit a Multinomial Logistic regression model using the original training set and the model specification introduced in the previous subsection.
 2. Display a summary of the fitted model.
-3. Exponentiate the coefficients to obtain odds ratios.
-4. Since the outcome classes are imbalanced, create an upsampled training set and fit a second Multinomial Logistic regression model.
+3. Exponentiate the estimated slope coefficients to obtain odds ratios.
+4. Create an upsampled training set and examine its class distribution.
+5. Fit a second Multinomial Logistic regression model using the upsampled training set.
 
 <details>
 <summary><strong>Click to reveal answer</strong></summary>
 
 ::: {.panel-tabset}
+
 ## **`R` Code**
+
 ```{r}
+# Fit the model using the original training set
 model1 <- multinom(
   lunch_choice ~ weekly_food_budget + time_between_classes + distance_from_home +
     has_meal_plan + dietary_restriction,
   data = train_set,
-  trace = FALSE
+  trace = FALSE,
+  maxit = 1000
 )
 
 summary(model1)
-exp(coef(model1))
 
+# Calculate odds ratios for the slope coefficients
+exp(coef(model1)[, -1, drop = FALSE])
+
+# Create an upsampled training set
 set.seed(1411)
+
 train_balanced <- upSample(
   x = train_set[, c("weekly_food_budget", "time_between_classes",
-                    "distance_from_home", "has_meal_plan", "dietary_restriction")],
+                    "distance_from_home", "has_meal_plan",
+                    "dietary_restriction")],
   y = train_set$lunch_choice,
   yname = "lunch_choice"
 )
 
-train_balanced$lunch_choice <- relevel(train_balanced$lunch_choice, ref = "Cafeteria")
+train_balanced$lunch_choice <- relevel(
+  train_balanced$lunch_choice,
+  ref = "Cafeteria"
+)
 
+table(train_balanced$lunch_choice)
+
+# Fit the model using the upsampled training set
 model_balanced <- multinom(
   lunch_choice ~ weekly_food_budget + time_between_classes + distance_from_home +
     has_meal_plan + dietary_restriction,
   data = train_balanced,
-  trace = FALSE
+  trace = FALSE,
+  maxit = 1000
 )
 
-summary(model_balanced)
+coef(model_balanced)
 ```
 
 ## **`Python` Code**
+
 ```{python}
 predictors = [
-    "weekly_food_budget", "time_between_classes", "distance_from_home",
-    "has_meal_plan", "dietary_restriction"
+    "weekly_food_budget", "time_between_classes",
+    "distance_from_home", "has_meal_plan",
+    "dietary_restriction"
 ]
 
-X_train = pd.get_dummies(train_set[predictors], drop_first=True, dtype=float)
+# Prepare the original training data
+X_train = pd.get_dummies(
+    train_set[predictors], drop_first=True, dtype=float
+)
+
 X_train = sm.add_constant(X_train, has_constant="add")
 y_train = train_set["lunch_choice"].cat.codes
 
-model1 = sm.MNLogit(y_train, X_train).fit(method="newton", maxiter=100, disp=False)
+# Fit the model using the original training set
+model1 = sm.MNLogit(y_train, X_train).fit(
+    method="newton", maxiter=100, disp=False
+)
+
 print(model1.summary())
 
-odds_ratios = np.exp(model1.params)
+# Calculate odds ratios for the slope coefficients
+odds_ratios = np.exp(model1.params.drop(index="const"))
 odds_ratios.columns = levels[1:]
+
 print(odds_ratios.round(3))
 
-max_n = train_set["lunch_choice"].value_counts().max()
-balanced_parts = []
-for level in levels:
-    subset = train_set[train_set["lunch_choice"] == level]
-    balanced_parts.append(resample(subset, replace=True, n_samples=max_n, random_state=1411))
+# Use the same upsampled training set generated in R
+train_balanced = r.train_balanced.reset_index(drop=True)
 
-train_balanced = pd.concat(balanced_parts)
+train_balanced["lunch_choice"] = pd.Categorical(
+    train_balanced["lunch_choice"], categories=levels
+)
 
-X_bal = pd.get_dummies(train_balanced[predictors], drop_first=True, dtype=float)
+train_balanced["has_meal_plan"] = pd.Categorical(
+    train_balanced["has_meal_plan"], categories=["No", "Yes"]
+)
+
+train_balanced["dietary_restriction"] = pd.Categorical(
+    train_balanced["dietary_restriction"], categories=["No", "Yes"]
+)
+
+print(train_balanced["lunch_choice"].value_counts())
+
+# Prepare the upsampled training data
+X_bal = pd.get_dummies(
+    train_balanced[predictors], drop_first=True, dtype=float
+)
+
 X_bal = sm.add_constant(X_bal, has_constant="add")
+X_bal = X_bal.reindex(columns=X_train.columns, fill_value=0)
+
 y_bal = train_balanced["lunch_choice"].cat.codes
 
-model_balanced = sm.MNLogit(y_bal, X_bal).fit(method="newton", maxiter=100, disp=False)
-print(model_balanced.summary())
+# Fit the model using the upsampled training set
+model_balanced = sm.MNLogit(y_bal, X_bal).fit(
+    method="newton", maxiter=100, disp=False
+)
+
+print(model_balanced.params.rename(
+    columns=dict(enumerate(levels[1:]))
+))
 ```
 
 :::
-The original model is the better choice for interpreting associations because it uses the observed class distribution. The balanced model is useful as a prediction comparison because it gives the minority classes more influence during fitting.
+
+Both models use maximum likelihood estimation with the same model specification but different training datasets.
+
+The original model is retained for assessing associations and model adequacy before proceeding to formal statistical inference. The balanced model is considered as a predictive alternative because it gives the minority classes greater influence during estimation.
+
+Note that upsampling involves replicating existing observations rather than collecting new independent observations. Therefore, conventional standard errors, confidence intervals, and hypothesis tests from the upsampled model should not be interpreted as if the replicated observations were independent.
+
+Whether upsampling improves predictive performance will be assessed using appropriate classification metrics.
+
 </details>
 
-### D. Goodness of Fit {.unnumbered}
+#### F. Goodness of Fit {.unnumbered}
 
-1. Use the test set to compute predictions from both the original and balanced models.
-2. Create a confusion matrix for each model.
-3. Compare accuracy, macro recall, macro F1, and log-loss.
-4. Which model performs better if the main goal is overall accuracy? Which model performs better if the main goal is recognizing less common lunch choices?
+1. Check whether both fitted models have converged successfully.
+2. Examine the estimated coefficients, standard errors of the original model, and fitted probabilities for possible signs of separation or numerical instability.
+3. Calculate the log-likelihood, McFadden's pseudo-$R^2$, likelihood ratio test statistic, AIC, and BIC for the original model.
+4. Use the original training set to compute predictions from both models and create their confusion matrices.
+5. Compare accuracy, macro recall, macro F1-score, and log-loss. What do these measures suggest about the classification performance of each model?
 
 <details>
 <summary><strong>Click to reveal answer</strong></summary>
 
 ::: {.panel-tabset}
+
 ## **`R` Code**
+
 ```{r}
-pred1 <- predict(model1, newdata = test_set)
-cm1 <- confusionMatrix(
-  factor(pred1, levels = levels(test_set$lunch_choice)),
-  factor(test_set$lunch_choice, levels = levels(test_set$lunch_choice))
-)
+# Check convergence and numerical stability
+check_model <- function(model) {
+  probs <- fitted(model)
 
-pred_bal <- predict(model_balanced, newdata = test_set)
-cm_bal <- confusionMatrix(
-  factor(pred_bal, levels = levels(test_set$lunch_choice)),
-  factor(test_set$lunch_choice, levels = levels(test_set$lunch_choice))
-)
-
-print(cm1$table)
-print(cm_bal$table)
-
-probs1 <- predict(model1, newdata = test_set, type = "probs")
-probs_bal <- predict(model_balanced, newdata = test_set, type = "probs")
-
-log_loss <- function(probs, actual) {
-  p <- probs[cbind(seq_along(actual), match(actual, colnames(probs)))]
-  -mean(log(pmax(p, 1e-15)))
+  cat("Converged:", model$convergence == 0, "\n")
+  cat("All coefficients finite:", all(is.finite(coef(model))), "\n")
+  cat("All fitted probabilities finite:", all(is.finite(probs)), "\n")
+  cat("Fitted probability range:", range(probs), "\n")
 }
 
-metrics <- tibble(
-  Model = c("Original", "Balanced"),
-  Accuracy = c(cm1$overall["Accuracy"], cm_bal$overall["Accuracy"]),
-  Macro_Recall = c(mean(cm1$byClass[, "Recall"], na.rm = TRUE),
-                   mean(cm_bal$byClass[, "Recall"], na.rm = TRUE)),
-  Macro_F1 = c(mean(cm1$byClass[, "F1"], na.rm = TRUE),
-               mean(cm_bal$byClass[, "F1"], na.rm = TRUE)),
-  Log_Loss = c(log_loss(probs1, test_set$lunch_choice),
-               log_loss(probs_bal, test_set$lunch_choice))
+cat("Original model:\n")
+check_model(model1)
+
+cat("All standard errors finite:",
+    all(is.finite(summary(model1)$standard.errors)), "\n")
+
+cat("\nBalanced model:\n")
+check_model(model_balanced)
+
+# Examine categorical regressor combinations
+table(train_set$lunch_choice, train_set$has_meal_plan)
+table(train_set$lunch_choice, train_set$dietary_restriction)
+
+# Fit an intercept-only model
+model1_null <- multinom(
+  lunch_choice ~ 1,
+  data = train_set,
+  trace = FALSE
 )
 
-print(metrics)
+# Likelihood-based measures
+ll_fitted <- logLik(model1)
+ll_null <- logLik(model1_null)
+
+lr_stat <- 2 * as.numeric(ll_fitted - ll_null)
+lr_df <- attr(ll_fitted, "df") - attr(ll_null, "df")
+lr_pval <- pchisq(lr_stat, df = lr_df, lower.tail = FALSE)
+
+cat("Log-likelihood:", as.numeric(ll_fitted), "\n")
+cat("McFadden R²:", 1 - as.numeric(ll_fitted) / as.numeric(ll_null), "\n")
+cat("Likelihood ratio statistic:", lr_stat, "\n")
+cat("Degrees of freedom:", lr_df, "\n")
+cat("p-value:", lr_pval, "\n")
+cat("AIC:", AIC(model1), "\n")
+cat("BIC:", BIC(model1), "\n")
+
+# Define response category levels
+lunch_levels <- levels(train_set$lunch_choice)
+
+# Function to evaluate classification performance
+evaluate_model <- function(model, data) {
+
+  actual <- factor(data$lunch_choice, levels = lunch_levels)
+
+  probs <- predict(model, newdata = data, type = "probs")
+  probs <- probs[, lunch_levels, drop = FALSE]
+
+  predicted <- factor(
+    lunch_levels[max.col(probs, ties.method = "first")],
+    levels = lunch_levels
+  )
+
+  cm <- confusionMatrix(predicted, actual)
+
+  recall_per_class <- cm$byClass[, "Recall"]
+  recall_per_class[is.na(recall_per_class)] <- 0
+
+  f1_per_class <- cm$byClass[, "F1"]
+  f1_per_class[is.na(f1_per_class)] <- 0
+
+  p_actual <- probs[cbind(seq_along(actual), as.integer(actual))]
+  eps <- .Machine$double.eps
+  p_actual <- pmin(pmax(p_actual, eps), 1 - eps)
+
+  metrics <- tibble(
+    Accuracy = unname(cm$overall["Accuracy"]),
+    Macro_Recall = mean(recall_per_class),
+    Macro_F1 = mean(f1_per_class),
+    Log_Loss = -mean(log(p_actual))
+  )
+
+  list(confusion_matrix = cm$table, metrics = metrics)
+}
+
+# Evaluate both models on the original training set
+eval_original <- evaluate_model(model1, train_set)
+eval_balanced <- evaluate_model(model_balanced, train_set)
+
+print(eval_original$confusion_matrix)
+print(eval_balanced$confusion_matrix)
+
+metrics_train <- bind_rows(
+  Original = eval_original$metrics,
+  Balanced = eval_balanced$metrics,
+  .id = "Model"
+)
+
+print(metrics_train)
 ```
 
 ## **`Python` Code**
+
 ```{python}
+# Check convergence and numerical stability
+def check_model(model):
+    probs = np.asarray(model.predict())
+
+    print("Converged:", model.mle_retvals["converged"])
+    print("All coefficients finite:",
+          np.all(np.isfinite(model.params)))
+    print("All fitted probabilities finite:",
+          np.all(np.isfinite(probs)))
+    print("Fitted probability range:", probs.min(), probs.max())
+
+
+print("Original model:")
+check_model(model1)
+
+print("All standard errors finite:",
+      np.all(np.isfinite(model1.bse)))
+
+print("\nBalanced model:")
+check_model(model_balanced)
+
+# Examine categorical regressor combinations
+print(pd.crosstab(train_set["lunch_choice"],
+                  train_set["has_meal_plan"]))
+
+print(pd.crosstab(train_set["lunch_choice"],
+                  train_set["dietary_restriction"]))
+
+# Likelihood-based measures
+print("Log-likelihood:", model1.llf)
+print("McFadden R²:", model1.prsquared)
+print("Likelihood ratio statistic:", model1.llr)
+print("Degrees of freedom:", model1.df_model)
+print("p-value:", model1.llr_pvalue)
+print("AIC:", model1.aic)
+print("BIC:", model1.bic)
+
+# Prepare regressors consistently
 def prepare_x(data, columns):
-    x = pd.get_dummies(data[predictors], drop_first=True, dtype=float)
+    x = pd.get_dummies(
+        data[predictors], drop_first=True, dtype=float
+    )
     x = sm.add_constant(x, has_constant="add")
+
     return x.reindex(columns=columns, fill_value=0)
 
-def summarize_predictions(probs, actual, model_name):
-    pred = pd.Categorical([levels[i] for i in probs.idxmax(axis=1)], categories=levels)
-    cm = pd.DataFrame(confusion_matrix(actual, pred, labels=levels),
-                      index=levels, columns=levels)
+
+# Function to evaluate classification performance
+def evaluate_model(model, data):
+
+    x = prepare_x(data, model.params.index)
+
+    probs = np.asarray(model.predict(x))
+
+    actual = pd.Categorical(
+        data["lunch_choice"], categories=levels
+    ).codes
+
+    predicted = np.argmax(probs, axis=1)
+
+    class_labels = np.arange(len(levels))
+
+    cm = pd.DataFrame(
+        confusion_matrix(actual, predicted, labels=class_labels),
+        index=levels,
+        columns=levels
+    )
+
     metrics = pd.DataFrame({
-        "Model": [model_name],
-        "Accuracy": [accuracy_score(actual, pred)],
-        "Macro_Recall": [recall_score(actual, pred, labels=levels, average="macro", zero_division=0)],
-        "Macro_F1": [f1_score(actual, pred, labels=levels, average="macro", zero_division=0)],
-        "Log_Loss": [log_loss(actual, probs.values, labels=levels)]
+        "Accuracy": [accuracy_score(actual, predicted)],
+        "Macro_Recall": [
+            recall_score(
+                actual, predicted, labels=class_labels,
+                average="macro", zero_division=0
+            )
+        ],
+        "Macro_F1": [
+            f1_score(
+                actual, predicted, labels=class_labels,
+                average="macro", zero_division=0
+            )
+        ],
+        "Log_Loss": [
+            log_loss(actual, probs, labels=class_labels)
+        ]
     })
+
     return cm, metrics
 
-X_test1 = prepare_x(test_set, X_train.columns)
-probs1 = model1.predict(X_test1)
-cm1, metrics1 = summarize_predictions(probs1, test_set["lunch_choice"], "Original")
 
-X_test_bal = prepare_x(test_set, X_bal.columns)
-probs_bal = model_balanced.predict(X_test_bal)
-cm_bal, metrics_bal = summarize_predictions(probs_bal, test_set["lunch_choice"], "Balanced")
+# Evaluate both models on the original training set
+cm_original, metrics_original = evaluate_model(model1, train_set)
+cm_balanced, metrics_balanced = evaluate_model(model_balanced, train_set)
 
-print(cm1)
-print(cm_bal)
-print(pd.concat([metrics1, metrics_bal]).round(3))
+print(cm_original)
+print(cm_balanced)
+
+metrics_train = pd.concat([
+    metrics_original.assign(Model="Original"),
+    metrics_balanced.assign(Model="Balanced")
+], ignore_index=True)
+
+print(metrics_train.round(3))
 ```
 
 :::
-The original model usually has higher overall accuracy and better log-loss because it respects the true class frequencies. The balanced model often improves macro recall, meaning it is somewhat better at noticing less common lunch choices, but it may do worse at predicting the majority class.
+
+Successful convergence, finite coefficient estimates, and finite standard errors are encouraging indicators of numerical stability. However, these checks alone do not rule out complete or quasi-complete separation. Extremely large coefficient estimates, unusually large standard errors, and fitted probabilities close to zero or one should be investigated further.
+
+The likelihood ratio test compares the original model containing all five regressors with an intercept-only model. McFadden's pseudo-$R^2$, AIC, and BIC provide additional summaries of model fit.
+
+Note that these likelihood-based measures are not directly comparable between the original and upsampled models because they were estimated using different training datasets.
+
+For the classification-based measures, both models are evaluated on the same original training set. Overall accuracy summarizes the proportion of correctly classified observations, whereas macro recall and macro F1-score give equal weight to each response category. Log-loss evaluates the quality of the estimated category probabilities, with smaller values indicating better performance.
+
+The confusion matrices should also be examined to identify which lunch choices are more difficult to classify. When an observed category is never predicted, its F1-score is zero rather than being excluded from the macro F1 calculation.
+
+These results describe in-sample performance and should not be interpreted as evidence of how well either model generalizes to unseen observations. Out-of-sample predictive performance will be assessed using the testing set in the Results stage.
 </details>
 
-### E. Inference {.unnumbered}
+#### G. Inferential Results {.unnumbered}
 
-1. Using the original model, identify statistically significant predictors for each non-baseline category.
-2. Interpret the odds ratio for `weekly_food_budget` in the `Food_Delivery` versus `Cafeteria` comparison.
-3. Interpret the odds ratio for `has_meal_planYes` in one non-baseline comparison.
-4. Explain why these interpretations are associations rather than causal effects.
+1. Refit the original Multinomial Logistic regression model specification using the testing set.
+2. Check the convergence and numerical stability of the refitted model.
+3. Calculate the odds ratios, corresponding 95% confidence intervals, and Wald test p-values. Identify statistically significant slope coefficients at the 5% significance level.
+4. Use likelihood ratio tests to assess the overall significance of each regressor across all baseline-category logits.
+5. Interpret the odds ratio for `weekly_food_budget` in the `Food_Delivery` versus `Cafeteria` comparison.
+6. Interpret the odds ratio for `has_meal_plan` in one non-baseline category comparison.
+7. Explain why these interpretations describe associations rather than causal effects.
 
 <details>
 <summary><strong>Click to reveal answer</strong></summary>
 
 ::: {.panel-tabset}
+
 ## **`R` Code**
+
 ```{r}
-broom::tidy(model1, conf.int = TRUE, exponentiate = TRUE) %>%
-  mutate_if(is.numeric, round, 3) %>%
-  filter(p.value < 0.05) %>%
-  rename(outcome_class = y.level)
+# Refit the fixed model specification on the testing set
+model_test <- multinom(
+  lunch_choice ~ weekly_food_budget + time_between_classes +
+    distance_from_home + has_meal_plan + dietary_restriction,
+  data = test_set,
+  trace = FALSE,
+  maxit = 1000
+)
+
+# Check convergence and numerical stability
+check_model(model_test)
+
+cat("All standard errors finite:",
+    all(is.finite(summary(model_test)$standard.errors)), "\n")
+
+# Calculate odds ratios, confidence intervals, and p-values
+results_test <- broom::tidy(
+  model_test,
+  conf.int = TRUE,
+  conf.level = 0.95,
+  exponentiate = TRUE
+) |>
+  rename(outcome_class = y.level) |>
+  filter(term != "(Intercept)") |>
+  select(outcome_class, term, estimate, conf.low, conf.high, p.value)
+
+print(results_test)
+
+# Identify statistically significant slope coefficients
+results_test |>
+  filter(p.value < 0.05) |>
+  print()
+
+# Overall significance of individual regressors
+regressors <- c(
+  "weekly_food_budget", "time_between_classes",
+  "distance_from_home", "has_meal_plan",
+  "dietary_restriction"
+)
+
+lr_results <- lapply(regressors, function(regressor) {
+
+  reduced_formula <- reformulate(
+    setdiff(regressors, regressor),
+    response = "lunch_choice"
+  )
+
+  reduced_model <- multinom(
+    reduced_formula,
+    data = test_set,
+    trace = FALSE,
+    maxit = 1000
+  )
+
+  ll_full <- logLik(model_test)
+  ll_reduced <- logLik(reduced_model)
+
+  lr_stat <- 2 * as.numeric(ll_full - ll_reduced)
+  lr_df <- attr(ll_full, "df") - attr(ll_reduced, "df")
+
+  tibble(
+    Regressor = regressor,
+    LR_Statistic = lr_stat,
+    DF = lr_df,
+    P_Value = pchisq(lr_stat, df = lr_df, lower.tail = FALSE),
+    Converged = reduced_model$convergence == 0
+  )
+})
+
+lr_results <- bind_rows(lr_results)
+
+print(lr_results)
 ```
 
 ## **`Python` Code**
+
 ```{python}
+from scipy.stats import norm, chi2
+
+# Prepare the testing data for inference
+X_test_inf = prepare_x(test_set, X_train.columns)
+y_test_inf = test_set["lunch_choice"].cat.codes
+
+# Refit the fixed model specification on the testing set
+model_test = sm.MNLogit(y_test_inf, X_test_inf).fit(
+    method="newton", maxiter=100, disp=False
+)
+
+# Check convergence and numerical stability
+check_model(model_test)
+
+print("All standard errors finite:",
+      np.all(np.isfinite(model_test.bse)))
+
+# Calculate odds ratios, confidence intervals, and p-values
 results = []
+z_critical = norm.ppf(0.975)
+
 for j, level in enumerate(levels[1:]):
+
+    beta = model_test.params.iloc[:, j]
+    se = model_test.bse.iloc[:, j]
+
     results.append(pd.DataFrame({
         "outcome_class": level,
-        "term": model1.params.index,
-        "odds_ratio": np.exp(model1.params[j]),
-        "pvalue": model1.pvalues[j]
+        "term": beta.index,
+        "estimate": np.exp(beta.values),
+        "conf.low": np.exp(beta.values - z_critical * se.values),
+        "conf.high": np.exp(beta.values + z_critical * se.values),
+        "p.value": model_test.pvalues.iloc[:, j].values
     }))
 
-results = pd.concat(results)
-print(results[results["pvalue"] < 0.05].round(3))
+results_test = pd.concat(results, ignore_index=True)
+results_test = results_test[results_test["term"] != "const"]
+
+print(results_test)
+
+# Identify statistically significant slope coefficients
+print(results_test[results_test["p.value"] < 0.05])
+
+# Overall significance of individual regressors
+lr_results = []
+
+for regressor in predictors:
+
+    columns_to_drop = [
+        col for col in X_test_inf.columns
+        if col == regressor or col.startswith(regressor + "_")
+    ]
+
+    X_reduced = X_test_inf.drop(columns=columns_to_drop)
+
+    reduced_model = sm.MNLogit(y_test_inf, X_reduced).fit(
+        method="newton", maxiter=100, disp=False
+    )
+
+    lr_stat = 2 * (model_test.llf - reduced_model.llf)
+    lr_df = int(model_test.df_model - reduced_model.df_model)
+
+    lr_results.append({
+        "Regressor": regressor,
+        "LR_Statistic": lr_stat,
+        "DF": lr_df,
+        "P_Value": chi2.sf(lr_stat, lr_df),
+        "Converged": reduced_model.mle_retvals["converged"]
+    })
+
+print(pd.DataFrame(lr_results))
 ```
 
 :::
-For `Food_Delivery` versus `Cafeteria`, the odds ratio for `weekly_food_budget` is greater than 1. This means that higher weekly food budgets are associated with higher odds of choosing `Food_Delivery` rather than `Cafeteria`, holding other variables fixed. For `has_meal_planYes`, the odds ratios for non-cafeteria choices are below 1, so having a meal plan is associated with lower odds of choosing those options over `Cafeteria`. These are associations because students were not randomly assigned budgets, meal plans, or dietary restrictions.
+
+Following the inferential workflow introduced in this chapter, we refit the model specification on the testing set to conduct formal statistical inference. The model specification has already been established using the training data.
+
+The Wald tests assess individual regression coefficients within specific baseline-category comparisons. In contrast, each likelihood ratio test jointly assesses whether the coefficients associated with a particular regressor are zero across all three baseline-category logits. Since each regressor contributes one slope coefficient to each logit, each of these likelihood ratio tests has three degrees of freedom under the usual regularity conditions.
+
+For the `Food_Delivery` versus `Cafeteria` comparison, the estimated odds ratio for `weekly_food_budget` represents the multiplicative change in the relative odds of choosing `Food_Delivery` rather than `Cafeteria` for a one-dollar increase in weekly food budget, holding the other regressors fixed.
+
+Similarly, the odds ratio for `has_meal_plan` compares the relative odds of choosing a particular non-baseline lunch option rather than `Cafeteria` for students with a meal plan versus students without one, holding the other regressors fixed.
+
+The corresponding confidence intervals help quantify the uncertainty associated with these estimates. Statistical significance should be interpreted cautiously, particularly when response categories contain few observations or when there is evidence of numerical instability. Moreover, the reported p-values are not adjusted for multiple comparisons.
+
+These findings describe adjusted associations rather than causal effects because the data do not come from a randomized experiment, and unmeasured confounding factors may remain.
+
 </details>
 
-### F. Prediction and Final Evaluation {.unnumbered}
+#### H. Predictive Results {.unnumbered}
 
-1. Suppose a student has a weekly food budget of 95 dollars, 25 minutes between classes, lives 6 km from campus, does not have a meal plan, and does not have a dietary restriction. Use both models to predict this student's lunch-choice probabilities.
-2. Which lunch choice is most likely under each model?
-3. Returning to the original campus dining question: what have we learned about understanding and predicting student lunch choice?
-4. Write a short storytelling summary for a campus dining office. Your summary should explain the main finding, the prediction limitation, and one practical implication in plain language.
+1. Use the original and balanced models fitted on the training set to predict lunch choices in the testing set.
+2. Create a confusion matrix for each model and compare overall accuracy, macro recall, macro F1-score, and log-loss.
+3. Compare both models against a baseline based on the training-set class distribution.
+4. Which model performs better in terms of overall accuracy? Which model is better at recognizing less frequent lunch choices?
+5. Suppose a student has a weekly food budget of 95 dollars, 25 minutes between classes, lives 6 km from campus, does not have a meal plan, and does not have a dietary restriction. Use both models to estimate this student's lunch-choice probabilities.
+6. Which lunch choice is most likely under each model?
 
 <details>
 <summary><strong>Click to reveal answer</strong></summary>
 
 ::: {.panel-tabset}
+
 ## **`R` Code**
+
 ```{r}
+# Evaluate the training-fitted models on the testing set
+eval_original_test <- evaluate_model(model1, test_set)
+eval_balanced_test <- evaluate_model(model_balanced, test_set)
+
+print(eval_original_test$confusion_matrix)
+print(eval_balanced_test$confusion_matrix)
+
+# Calculate per-class recall
+recall_test <- tibble(
+  Lunch_Choice = lunch_levels,
+  Original = diag(eval_original_test$confusion_matrix) /
+    colSums(eval_original_test$confusion_matrix),
+  Balanced = diag(eval_balanced_test$confusion_matrix) /
+    colSums(eval_balanced_test$confusion_matrix)
+)
+
+print(recall_test)
+
+# Construct a baseline from the original training-set proportions
+baseline_probs <- prop.table(table(train_set$lunch_choice))
+
+majority_class <- lunch_levels[which.max(baseline_probs)]
+
+baseline_pred <- factor(
+  rep(majority_class, nrow(test_set)),
+  levels = lunch_levels
+)
+
+actual_test <- factor(test_set$lunch_choice, levels = lunch_levels)
+
+cm_baseline <- confusionMatrix(baseline_pred, actual_test)
+
+baseline_recall <- cm_baseline$byClass[, "Recall"]
+baseline_recall[is.na(baseline_recall)] <- 0
+
+baseline_f1 <- cm_baseline$byClass[, "F1"]
+baseline_f1[is.na(baseline_f1)] <- 0
+
+p_actual_baseline <- baseline_probs[as.character(actual_test)]
+
+eps <- .Machine$double.eps
+p_actual_baseline <- pmin(pmax(p_actual_baseline, eps), 1 - eps)
+
+metrics_baseline <- tibble(
+  Accuracy = unname(cm_baseline$overall["Accuracy"]),
+  Macro_Recall = mean(baseline_recall),
+  Macro_F1 = mean(baseline_f1),
+  Log_Loss = -mean(log(p_actual_baseline))
+)
+
+# Compare out-of-sample classification performance
+metrics_test <- bind_rows(
+  Original = eval_original_test$metrics,
+  Balanced = eval_balanced_test$metrics,
+  Baseline = metrics_baseline,
+  .id = "Model"
+)
+
+print(metrics_test)
+
+# Estimate probabilities for a new student
 new_student <- data.frame(
   weekly_food_budget = 95,
   time_between_classes = 25,
   distance_from_home = 6,
-  has_meal_plan = factor("No", levels = levels(train_set$has_meal_plan)),
-  dietary_restriction = factor("No", levels = levels(train_set$dietary_restriction))
+  has_meal_plan = factor(
+    "No", levels = levels(train_set$has_meal_plan)
+  ),
+  dietary_restriction = factor(
+    "No", levels = levels(train_set$dietary_restriction)
+  )
 )
 
-predict(model1, newdata = new_student, type = "probs")
-predict(model_balanced, newdata = new_student, type = "probs")
+new_probs1 <- predict(model1, newdata = new_student, type = "probs")
+new_probs_bal <- predict(model_balanced, newdata = new_student, type = "probs")
 
-predict(model1, newdata = new_student)
-predict(model_balanced, newdata = new_student)
+probability_comparison <- tibble(
+  Lunch_Choice = lunch_levels,
+  Original = as.numeric(new_probs1),
+  Balanced = as.numeric(new_probs_bal)
+)
+
+print(probability_comparison)
+
+cat("Original model prediction:",
+    lunch_levels[which.max(new_probs1)], "\n")
+
+cat("Balanced model prediction:",
+    lunch_levels[which.max(new_probs_bal)], "\n")
 ```
 
 ## **`Python` Code**
+
 ```{python}
+# Evaluate the training-fitted models on the testing set
+cm_original_test, metrics_original_test = evaluate_model(
+    model1, test_set
+)
+
+cm_balanced_test, metrics_balanced_test = evaluate_model(
+    model_balanced, test_set
+)
+
+print(cm_original_test)
+print(cm_balanced_test)
+
+# Calculate per-class recall
+recall_test = pd.DataFrame({
+    "Lunch_Choice": levels,
+    "Original": np.diag(cm_original_test) /
+        cm_original_test.sum(axis=1).values,
+    "Balanced": np.diag(cm_balanced_test) /
+        cm_balanced_test.sum(axis=1).values
+})
+
+print(recall_test.round(3))
+
+# Construct a baseline from the original training-set proportions
+baseline_probs = (
+    train_set["lunch_choice"]
+    .value_counts(normalize=True)
+    .reindex(levels, fill_value=0)
+    .to_numpy()
+)
+
+majority_class = np.argmax(baseline_probs)
+
+actual_test = pd.Categorical(
+    test_set["lunch_choice"], categories=levels
+).codes
+
+baseline_pred = np.repeat(majority_class, len(test_set))
+
+baseline_prob_matrix = np.tile(
+    baseline_probs, (len(test_set), 1)
+)
+
+class_labels = np.arange(len(levels))
+
+metrics_baseline = pd.DataFrame({
+    "Accuracy": [accuracy_score(actual_test, baseline_pred)],
+    "Macro_Recall": [
+        recall_score(
+            actual_test, baseline_pred,
+            labels=class_labels,
+            average="macro", zero_division=0
+        )
+    ],
+    "Macro_F1": [
+        f1_score(
+            actual_test, baseline_pred,
+            labels=class_labels,
+            average="macro", zero_division=0
+        )
+    ],
+    "Log_Loss": [
+        log_loss(
+            actual_test, baseline_prob_matrix,
+            labels=class_labels
+        )
+    ]
+})
+
+# Compare out-of-sample classification performance
+metrics_test = pd.concat([
+    metrics_original_test.assign(Model="Original"),
+    metrics_balanced_test.assign(Model="Balanced"),
+    metrics_baseline.assign(Model="Baseline")
+], ignore_index=True)
+
+metrics_test = metrics_test[
+    ["Model", "Accuracy", "Macro_Recall", "Macro_F1", "Log_Loss"]
+]
+
+print(metrics_test.round(3))
+
+# Estimate probabilities for a new student
 new_student = pd.DataFrame({
     "weekly_food_budget": [95],
     "time_between_classes": [25],
@@ -4862,27 +5604,66 @@ new_student = pd.DataFrame({
     "dietary_restriction": ["No"]
 })
 
-new_student["has_meal_plan"] = pd.Categorical(new_student["has_meal_plan"], categories=["No", "Yes"])
-new_student["dietary_restriction"] = pd.Categorical(new_student["dietary_restriction"], categories=["No", "Yes"])
+new_student["has_meal_plan"] = pd.Categorical(
+    new_student["has_meal_plan"], categories=["No", "Yes"]
+)
+
+new_student["dietary_restriction"] = pd.Categorical(
+    new_student["dietary_restriction"], categories=["No", "Yes"]
+)
 
 X_new1 = prepare_x(new_student, X_train.columns)
-new_probs1 = model1.predict(X_new1)
-new_probs1.columns = levels
-
 X_new_bal = prepare_x(new_student, X_bal.columns)
-new_probs_bal = model_balanced.predict(X_new_bal)
-new_probs_bal.columns = levels
 
-print(new_probs1.round(3))
-print(new_probs_bal.round(3))
-print(new_probs1.idxmax(axis=1))
-print(new_probs_bal.idxmax(axis=1))
+new_probs1 = np.asarray(model1.predict(X_new1))[0]
+new_probs_bal = np.asarray(model_balanced.predict(X_new_bal))[0]
+
+probability_comparison = pd.DataFrame({
+    "Lunch_Choice": levels,
+    "Original": new_probs1,
+    "Balanced": new_probs_bal
+})
+
+print(probability_comparison.round(3))
+
+print("Original model prediction:", levels[np.argmax(new_probs1)])
+print("Balanced model prediction:", levels[np.argmax(new_probs_bal)])
 ```
 
 :::
-The original model may still lean toward `Cafeteria`, because that is the majority class in the observed data. The balanced model may assign more probability to minority classes such as `Fast_Food` or `Food_Delivery` for this profile. Overall, the predictors are useful for understanding lunch-choice patterns, especially the roles of food budget and meal plan status, but prediction is only moderate. Accuracy alone is not enough here, because the model can look good while missing less common lunch choices.
 
-A short storytelling summary could be: student lunch choice is shaped by practical constraints such as food budget, meal-plan status, dietary restrictions, and time between classes. The model can identify broad patterns, such as meal-plan students being more likely to use the cafeteria and higher-budget students being more likely to buy food elsewhere, but it should not be treated as a perfect individual-level prediction tool. For a campus dining office, the main implication is to use the model as a planning aid for understanding demand across lunch options, while still looking carefully at minority choices that overall accuracy may hide.
+Following the predictive workflow introduced in this chapter, we evaluate the two models fitted on the training data without re-estimating their coefficients using the testing set.
+
+The baseline classifier assigns every student to the most frequently observed lunch category in the original training set. For log-loss, the baseline assigns the training-set class proportions as its predicted probability distribution for every student.
+
+Overall accuracy, macro recall, and macro F1-score provide complementary information about classification performance. In particular, the per-class recall values help us determine whether upsampling improves the identification of less frequent lunch choices.
+
+The balanced model may improve classification performance for minority categories at the expense of overall accuracy. However, whether this occurs must be determined from the observed results rather than assumed in advance.
+
+Log-loss additionally evaluates the estimated probabilities assigned to the observed lunch choices. Since upsampling changes the class distribution during estimation, the probabilities produced by the balanced model may not be well calibrated for the original population.
+
+For the new student, both models assign a probability to each of the four lunch choices. Under the highest fitted probability decision rule, the predicted lunch choice is the category with the largest estimated probability.
+
+The estimated probabilities should be interpreted with caution, particularly those obtained from the balanced model. A higher estimated probability for a minority category does not necessarily mean that the estimate is more accurate.
+
 </details>
 
-:::
+#### I. Storytelling {.unnumbered}
+
+1. Return to the original inferential and predictive inquiries. What have we learned about understanding and predicting student lunch choices?
+2. Write a short storytelling summary for the campus dining office. Your summary should communicate the main findings, the limitations of the analysis, and one practical implication in plain language.
+
+<details>
+<summary><strong>Click to reveal answer</strong></summary>
+
+A good storytelling summary should address both the inferential and predictive inquiries using the results obtained in the previous subsections.
+
+Student lunch choices may be associated with practical considerations such as food budget, meal-plan status, dietary restrictions, and the time available between classes. The inferential results help us understand which of these variables are associated with lunch choices after accounting for the other regressors.
+
+From a predictive perspective, the comparison between the original model, the balanced model, and the baseline helps us understand how effectively these variables can be used to predict lunch choices. Overall accuracy alone may hide difficulties in identifying less common lunch options.
+
+For a campus dining office, the model could serve as a planning aid for understanding student preferences. However, its usefulness depends on the strength of the observed associations, its out-of-sample predictive performance, and how representative the data are of the student population.
+
+Finally, since this is an observational-style study, the findings should not be interpreted as evidence that changing a particular variable would necessarily cause students to change their lunch choices.
+
+</details>
