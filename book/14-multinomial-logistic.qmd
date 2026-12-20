@@ -4532,7 +4532,9 @@ print("Observations removed:", n_before - len(df))
 
 :::
 
-For simplicity, we proceed with a complete-case analysis in this exercise. However, removing observations with missing entries may introduce bias depending on the missing-data mechanism.
+The original dataset contains 750 observations, with 21 missing values in `weekly_food_budget` and 13 in `time_between_classes`. Removing the 34 incomplete observations (approximately 4.5% of the original dataset) leaves 716 observations for analysis.
+
+For simplicity, we proceed with a complete-case analysis. However, removing observations with missing entries may introduce bias depending on the missing-data mechanism.
 </details>
 
 #### C. Exploratory Data Analysis {.unnumbered}
@@ -4740,11 +4742,17 @@ plt.show()
 
 :::
 
-The class counts allow us to assess the extent of class imbalance and whether all response categories are represented in both the training and testing sets.
+All four lunch categories are represented in both the training (572 observations) and testing (144 observations) sets. However, the response categories are imbalanced. `Cafeteria` is the most common choice, accounting for approximately 65.6% of the training observations, whereas `Fast_Food` is the least common, accounting for approximately 8.7%.
 
-The boxplots allow us to compare the distributions of weekly food budget and distance from home across lunch choices. Similarly, the stacked bar plots help us explore associations between lunch choice, meal-plan status, and dietary restrictions.
+The testing set contains only nine `Fast_Food` observations, which may limit the reliability of statistical inference and category-specific predictive performance measures.
 
-The binned proportions provide an exploratory view of how lunch choices vary with time between classes. However, nonlinear patterns on the probability scale do not necessarily indicate a violation of the linearity assumption on the log-odds scale.
+Students choosing `Food_Delivery` have the highest median weekly food budget (101 dollars), whereas those choosing `Packed_Lunch` have the lowest (60 dollars). Students choosing `Packed_Lunch` also tend to live farther from campus, with a median distance of 8.4 km, compared with 4.5 km for those choosing `Cafeteria`.
+
+Approximately 77.6% of students with a meal plan choose `Cafeteria`, compared with 39.9% of students without a meal plan. `Packed_Lunch` is more common among students with dietary restrictions (19.5%) than among those without dietary restrictions (9.8%).
+
+The proportion of students choosing `Cafeteria` increases from 59.2% in the shortest time interval to 77.0% in the 40–60-minute interval, before decreasing in subsequent intervals. The proportion choosing `Food_Delivery` generally increases as the time between classes increases. However, intervals above 120 minutes contain very few observations and should be interpreted cautiously.
+
+These nonlinear patterns on the probability scale do not necessarily indicate a violation of linearity on the log-odds scale.
 
 These exploratory findings can guide the subsequent data modelling stage. However, the observed associations are marginal and do not account for the other regressors.
 
@@ -4968,6 +4976,8 @@ print(model_balanced.params.rename(
 ```
 
 :::
+
+Both models converged successfully. Upsampling increased the training set from 572 to 1,500 observations, with 375 observations in each lunch category. The estimated slope coefficients generally have similar signs across the two models, whereas the intercept estimates differ substantially, reflecting the change in class frequencies during estimation.
 
 Both models use maximum likelihood estimation with the same model specification but different training datasets.
 
@@ -5205,15 +5215,21 @@ print(metrics_train.round(3))
 
 :::
 
-Successful convergence, finite coefficient estimates, and finite standard errors are encouraging indicators of numerical stability. However, these checks alone do not rule out complete or quasi-complete separation. Extremely large coefficient estimates, unusually large standard errors, and fitted probabilities close to zero or one should be investigated further.
+Both models converged successfully and produced finite coefficient estimates and fitted probabilities. All standard errors for the original model are finite. The fitted probabilities range from approximately 0.0016 to 0.8899 for the original model and from 0.0023 to 0.9225 for the balanced model.
 
-The likelihood ratio test compares the original model containing all five regressors with an intercept-only model. McFadden's pseudo-$R^2$, AIC, and BIC provide additional summaries of model fit.
+These results provide no obvious evidence of complete or quasi-complete separation. However, successful convergence and finite estimates alone do not guarantee its absence.
+
+The likelihood ratio test comparing the original model containing all five regressors with an intercept-only model yields a test statistic of 207.32 with 15 degrees of freedom ($p < 0.001$). This provides evidence that the regressors collectively improve model fit relative to the intercept-only model.
+
+McFadden's pseudo-$R^2$ is approximately 0.178, indicating an improvement in fit relative to the intercept-only model. The AIC and BIC values are 991.14 and 1069.43, respectively.
 
 Note that these likelihood-based measures are not directly comparable between the original and upsampled models because they were estimated using different training datasets.
 
-For the classification-based measures, both models are evaluated on the same original training set. Overall accuracy summarizes the proportion of correctly classified observations, whereas macro recall and macro F1-score give equal weight to each response category. Log-loss evaluates the quality of the estimated category probabilities, with smaller values indicating better performance.
+The original model achieves a higher training-set accuracy than the balanced model (67.8% versus 57.2%). However, the balanced model achieves higher macro recall (49.2% versus 36.4%) and macro F1-score (44.9% versus 36.9%).
 
-The confusion matrices should also be examined to identify which lunch choices are more difficult to classify. When an observed category is never predicted, its F1-score is zero rather than being excluded from the macro F1 calculation.
+The confusion matrices reveal that the original model fails to correctly classify any of the 50 observed `Fast_Food` cases, whereas the balanced model correctly classifies 16 of them. This illustrates the trade-off between overall accuracy and the identification of less frequent response categories.
+
+The original model also achieves a lower log-loss (0.835 versus 1.14), indicating better probability predictions on the original training data.
 
 These results describe in-sample performance and should not be interpreted as evidence of how well either model generalizes to unseen observations. Out-of-sample predictive performance will be assessed using the testing set in the Results stage.
 </details>
@@ -5388,17 +5404,27 @@ print(pd.DataFrame(lr_results))
 
 :::
 
-Following the inferential workflow introduced in this chapter, we refit the model specification on the testing set to conduct formal statistical inference. The model specification has already been established using the training data.
+The model refitted on the testing set converged successfully and produced finite coefficient estimates, standard errors, and fitted probabilities. However, the relatively small number of `Fast_Food` observations warrants caution when interpreting the inferential results.
 
-The Wald tests assess individual regression coefficients within specific baseline-category comparisons. In contrast, each likelihood ratio test jointly assesses whether the coefficients associated with a particular regressor are zero across all three baseline-category logits. Since each regressor contributes one slope coefficient to each logit, each of these likelihood ratio tests has three degrees of freedom under the usual regularity conditions.
+At the 5% significance level, the likelihood ratio tests provide evidence of an overall association between lunch choice and each of the following regressors:
 
-For the `Food_Delivery` versus `Cafeteria` comparison, the estimated odds ratio for `weekly_food_budget` represents the multiplicative change in the relative odds of choosing `Food_Delivery` rather than `Cafeteria` for a one-dollar increase in weekly food budget, holding the other regressors fixed.
+- `weekly_food_budget` ($p < 0.001$).
+- `time_between_classes` ($p = 0.0472$).
+- `has_meal_plan` ($p = 0.0226$).
 
-Similarly, the odds ratio for `has_meal_plan` compares the relative odds of choosing a particular non-baseline lunch option rather than `Cafeteria` for students with a meal plan versus students without one, holding the other regressors fixed.
+There is insufficient evidence of an overall association for `distance_from_home` ($p = 0.0612$) and `dietary_restriction` ($p = 0.198$), holding the remaining regressors fixed.
 
-The corresponding confidence intervals help quantify the uncertainty associated with these estimates. Statistical significance should be interpreted cautiously, particularly when response categories contain few observations or when there is evidence of numerical instability. Moreover, the reported p-values are not adjusted for multiple comparisons.
+The individual Wald tests identify statistically significant associations in the following category comparisons:
 
-These findings describe adjusted associations rather than causal effects because the data do not come from a randomized experiment, and unmeasured confounding factors may remain.
+- **`Packed_Lunch` versus `Cafeteria`:** weekly food budget and distance from home.
+- **`Food_Delivery` versus `Cafeteria`:** weekly food budget, time between classes, and meal-plan status.
+- **`Fast_Food` versus `Cafeteria`:** weekly food budget and meal-plan status.
+
+For the `Food_Delivery` versus `Cafeteria` comparison, the estimated odds ratio for `weekly_food_budget` is approximately 1.04 (95% confidence interval: 1.02 to 1.07). A one-dollar increase in weekly food budget is associated with approximately 4% higher relative odds of choosing `Food_Delivery` rather than `Cafeteria`, holding the other regressors fixed.
+
+Similarly, students with a meal plan have approximately 71.9% lower relative odds of choosing `Food_Delivery` rather than `Cafeteria` compared with students without a meal plan, holding the other regressors fixed (odds ratio: 0.281; 95% confidence interval: 0.089 to 0.888).
+
+These findings describe adjusted associations rather than causal effects. Furthermore, the reported p-values are not adjusted for multiple comparisons, and the large-sample approximations underlying the tests should be interpreted cautiously for less frequent lunch categories.
 
 </details>
 
@@ -5632,19 +5658,15 @@ print("Balanced model prediction:", levels[np.argmax(new_probs_bal)])
 
 :::
 
-Following the predictive workflow introduced in this chapter, we evaluate the two models fitted on the training data without re-estimating their coefficients using the testing set.
+The original model achieves an overall test-set accuracy of 65.3%, compared with 56.3% for the balanced model and 62.5% for the majority-class baseline. Therefore, the original model provides only a modest improvement in overall accuracy over the baseline.
 
-The baseline classifier assigns every student to the most frequently observed lunch category in the original training set. For log-loss, the baseline assigns the training-set class proportions as its predicted probability distribution for every student.
+However, the balanced model achieves higher macro recall (45.9% versus 34.8%) and macro F1-score (43.4% versus 34.6%) than the original model. In particular, upsampling improves recall for all three less frequent lunch categories. For example, recall for `Packed_Lunch` increases from 12.5% to 45.8%, while recall for `Fast_Food` increases from 0% to 22.2%. These improvements come at the expense of lower recall for `Cafeteria`.
 
-Overall accuracy, macro recall, and macro F1-score provide complementary information about classification performance. In particular, the per-class recall values help us determine whether upsampling improves the identification of less frequent lunch choices.
+The original model achieves the lowest test-set log-loss (0.903), followed by the baseline (1.06) and the balanced model (1.16). This indicates that the original model provides better probability predictions on the testing data according to log-loss.
 
-The balanced model may improve classification performance for minority categories at the expense of overall accuracy. However, whether this occurs must be determined from the observed results rather than assumed in advance.
+For the new student described above, the original model predicts `Cafeteria`, with an estimated probability of 46.1%, whereas the balanced model predicts `Fast_Food`, with an estimated probability of 47.6%. This difference illustrates how upsampling can affect estimated category probabilities and classification decisions.
 
-Log-loss additionally evaluates the estimated probabilities assigned to the observed lunch choices. Since upsampling changes the class distribution during estimation, the probabilities produced by the balanced model may not be well calibrated for the original population.
-
-For the new student, both models assign a probability to each of the four lunch choices. Under the highest fitted probability decision rule, the predicted lunch choice is the category with the largest estimated probability.
-
-The estimated probabilities should be interpreted with caution, particularly those obtained from the balanced model. A higher estimated probability for a minority category does not necessarily mean that the estimate is more accurate.
+Overall, the preferred modelling strategy depends on the predictive objective. The original model performs better in terms of overall accuracy and log-loss, whereas the balanced model better identifies less frequent lunch choices. However, these findings should be interpreted cautiously given the limited number of observations in some testing-set categories.
 
 </details>
 
@@ -5656,14 +5678,12 @@ The estimated probabilities should be interpreted with caution, particularly tho
 <details>
 <summary><strong>Click to reveal answer</strong></summary>
 
-A good storytelling summary should address both the inferential and predictive inquiries using the results obtained in the previous subsections.
+Student lunch choices are associated with practical considerations such as food budget, meal-plan status, and the time available between classes. After accounting for the other measured characteristics, students with higher food budgets tend to favour `Food_Delivery` over `Cafeteria`, while students with meal plans have lower relative odds of choosing `Food_Delivery` rather than `Cafeteria`.
 
-Student lunch choices may be associated with practical considerations such as food budget, meal-plan status, dietary restrictions, and the time available between classes. The inferential results help us understand which of these variables are associated with lunch choices after accounting for the other regressors.
+From a predictive perspective, the original model correctly classifies approximately 65.3% of students in the testing set, only slightly outperforming the majority-class baseline of 62.5%. The balanced model is better at identifying less frequent lunch choices, although its overall accuracy is lower.
 
-From a predictive perspective, the comparison between the original model, the balanced model, and the baseline helps us understand how effectively these variables can be used to predict lunch choices. Overall accuracy alone may hide difficulties in identifying less common lunch options.
+For the campus dining office, these findings suggest that the model could serve as a planning aid for understanding lunch-choice patterns. However, relying only on overall accuracy may lead to overlooking less common lunch choices when making planning decisions.
 
-For a campus dining office, the model could serve as a planning aid for understanding student preferences. However, its usefulness depends on the strength of the observed associations, its out-of-sample predictive performance, and how representative the data are of the student population.
-
-Finally, since this is an observational-style study, the findings should not be interpreted as evidence that changing a particular variable would necessarily cause students to change their lunch choices.
+Finally, the findings should be interpreted cautiously because some lunch categories contain few observations. The observed associations do not establish causal relationships, and the model's usefulness depends on how representative the data are of the broader student population.
 
 </details>
