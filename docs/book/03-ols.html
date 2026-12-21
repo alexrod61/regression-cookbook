@@ -597,7 +597,48 @@ window.Quarto = {
   gtag('js', new Date());
 
   gtag('config', 'G-7PRVEBE1EF');
-</script><div id="fig-ols-regression" class="quarto-float quarto-figure quarto-figure-center anchored">
+</script><div class="Warning">
+<div class="Warning-header">
+<p>When to Use and Not Use Ordinary Least-squares Regression</p>
+</div>
+<div class="Warning-container">
+<p>Ordinary Least-squares regression is a classical linear model that is appropriately used when the following conditions are reasonably satisfied:</p>
+<ul>
+<li>The outcome variable is <strong>continuous</strong>. Examples include temperature, pressure differences, electrical voltages, monetary profits or losses, and net changes in blood pressure. The outcome should not be a count or binary variable.</li>
+<li>The <strong>conditional mean</strong> of the outcome can be reasonably represented as a linear combination of the regressors.</li>
+<li>The observations, and therefore the corresponding <strong>errors</strong>, are approximately independent. Whether this assumption is reasonable should be considered in the context of the study design.</li>
+<li>The variance of the <strong>errors</strong> is approximately constant across observations; this condition is known as <strong>homoscedasticity</strong>.</li>
+<li>For classical finite-sample statistical inference, we additionally assume that the <strong>errors are Normally distributed</strong>.</li>
+</ul>
+<p>Ordinary Least-squares regression may not be appropriate, or may require modification, in the following scenarios: - The outcome variable is <strong>discrete</strong>, such as a count or binary response. For discrete outcomes, you can refer to the regression models found in the <a href="https://alexrod61.github.io/regression-cookbook/book/discrete-zone.html">“<em>discrete cuisine</em>”</a> of this book. For strictly positive continuous outcomes whose distribution is strongly right-skewed and whose variance changes with the mean, Gamma regression may be a more appropriate alternative (see <a href="04-gamma.html" class="quarto-xref"><span>Chapter 4</span></a>). - The conditional mean has a strong <strong>non-linear relationship</strong> with the regressors that is not adequately represented by the linear model. Possible approaches include adding appropriate transformations or nonlinear terms, or using a generalized additive model (GAM), as introduced by <span class="citation" data-cites="hastie1986">Hastie and Tibshirani (<a href="references.html#ref-hastie1986" role="doc-biblioref">1986</a>)</span>. A useful resource on GAMs can be found in <span class="citation" data-cites="clark2022">Clark (<a href="references.html#ref-clark2022" role="doc-biblioref">2022</a>)</span>. - The observations exhibit substantial <strong>dependence or correlation</strong>, such as repeated measurements or clustered observations. In such settings, a Linear Mixed-effects (LME) regression model may be more appropriate. A helpful illustrative resource on LME can be found in <span class="citation" data-cites="wu2009">Wu (<a href="references.html#ref-wu2009" role="doc-biblioref">2009</a>)</span>. - The variance of the errors is not constant; this phenomenon is known as <strong>heteroscedasticity</strong>. Depending on the setting, possible approaches include Weighted Least-squares (WLS) regression or methods that adjust the estimated standard errors for heteroscedasticity. Insights on WLS are provided by <span class="citation" data-cites="dodge2008">Dodge (<a href="references.html#ref-dodge2008" role="doc-biblioref">2008</a>)</span>. - <strong>Outliers, high-leverage observations, or influential observations</strong> may substantially affect the fitted OLS model. These observations should first be investigated rather than automatically removed. In some settings, robust regression methods may also be considered <span class="citation" data-cites="rousseeuw1987">(<a href="references.html#ref-rousseeuw1987" role="doc-biblioref">Rousseeuw and Leroy 1987</a>)</span>.</p>
+</div>
+</div>
+<div class="LO">
+<div class="LO-header">
+<p>Learning Objectives</p>
+</div>
+<div class="LO-container">
+<p>By the end of this chapter, you will be able to:</p>
+<ul>
+<li>Determine when Ordinary Least-squares (OLS) regression is an <strong>appropriate modelling choice</strong> for a continuous response variable.</li>
+<li>Define a multiple linear regression model by identifying the <strong>response variable</strong> and <strong>regressors</strong>.</li>
+<li>Explain how OLS estimates regression coefficients by <strong>minimizing the sum of squared residuals</strong>.</li>
+<li>Be familiar with the matrix form of linear regression and connect it to the algebra behind OLS estimation.</li>
+<li>Fit an OLS model using <code>Python</code> or <code>R</code> to estiamte the coefficients in the model.</li>
+<li>Interpret regression coefficients to assess <strong>associations between regressors and the response variable</strong> while holding other regressors fixed.</li>
+<li>Interpret binary, categorical, and ordinal regressors, including the use of <strong>dummy variables</strong> and the numeric treatment of ordinal variables.</li>
+<li>Use a fitted OLS model to generate predictions for the response variable.</li>
+<li>Check <strong>key OLS assumptions</strong>, including <strong>linearity</strong>, <strong>independence</strong>, <strong>homoscedasticity</strong>, and <strong>normality of residuals</strong>, and describe possible strategies for addressing assumption violations.</li>
+<li>Evaluate <strong>model performance</strong> using <strong><span class="math inline">\(R^2\)</span></strong> and error metrics such as <strong>mean absolute error</strong> (MAE), <strong>mean squared error</strong> (MSE), and <strong>root mean squared error</strong> (RMSE).</li>
+</ul>
+</div>
+</div>
+<section id="introduction" class="level2" data-number="3.1"><h2 data-number="3.1" class="anchored" data-anchor-id="introduction">
+<span class="header-section-number">3.1</span> Introduction</h2>
+<p>In many data science problems, we are interested in understanding how a <strong>continuous outcome</strong> changes with respect to several other <strong>regressors (also known as independent or explanatory variables).</strong> For example, in a dataset about student finances, we may want to understand why some students have more money left over at the end of the month than others. Is it because they have a job? Is it because they receive a monthly allowance? Does housing situation matter? Do spending habits help explain differences in financial balance?</p>
+<p>These questions naturally lead us to regression modelling. Regression allows us to study the relationship <strong>between a response variable and one or more regressors.</strong> A useful feature of regression modelling is that it allows us to examine relationships while accounting for several variables at the same time. For example, students with jobs may also have higher monthly earnings, and students who receive financial support may differ from those who do not in other ways. Rather than looking at each variable separately a regression model allows us to estimate the association between each regressor and the response while holding the other regressors fixed.</p>
+<p>In this chapter, we use <strong>Ordinary Least Squares (OLS)</strong> regression, one of the most widely used methods for modelling a continuous response variable. We will use OLS to examine how several student characteristics are associated with financial balance, while introducing the main ideas behind fitting, interpreting, and evaluating a regression model.</p>
+<div id="fig-ols-regression" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-fig figure"><div aria-describedby="fig-ols-regression-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <div class="cell" data-layout-align="default">
 <div class="cell-output-display">
@@ -623,54 +664,6 @@ window.Quarto = {
 Figure&nbsp;3.1
 </figcaption></figure>
 </div>
-<div class="LO">
-<div class="LO-header">
-<p>Learning Objectives</p>
-</div>
-<div class="LO-container">
-<p>By the end of this chapter, you will be able to:</p>
-<ul>
-<li>Determine when Ordinary Least-squares (OLS) regression is an <strong>appropriate modelling choice</strong> for a continuous response variable.</li>
-<li>Define a multiple linear regression model by identifying the <strong>response variable</strong> and <strong>regressors</strong>.</li>
-<li>Explain how OLS estimates regression coefficients by <strong>minimizing the sum of squared residuals</strong>.</li>
-<li>Be familiar with the matrix form of linear regression and connect it to the algebra behind OLS estimation.</li>
-<li>Fit an OLS model using <code>Python</code> or <code>R</code> to estiamte the coefficients in the model.</li>
-<li>Interpret regression coefficients to assess <strong>associations between regressors and the response variable</strong> while holding other regressors fixed.</li>
-<li>Interpret binary, categorical, and ordinal regressors, including the use of <strong>dummy variables</strong> and the numeric treatment of ordinal variables.</li>
-<li>Use a fitted OLS model to generate predictions for the response variable.</li>
-<li>Check <strong>key OLS assumptions</strong>, including <strong>linearity</strong>, <strong>independence</strong>, <strong>homoscedasticity</strong>, and <strong>normality of residuals</strong>, and describe possible strategies for addressing assumption violations.</li>
-<li>Evaluate <strong>model performance</strong> using <strong><span class="math inline">\(R^2\)</span></strong> and error metrics such as <strong>mean absolute error</strong> (MAE), <strong>mean squared error</strong> (MSE), and <strong>root mean squared error</strong> (RMSE).</li>
-</ul>
-</div>
-</div>
-<div class="Warning">
-<div class="Warning-header">
-<p>When to Use and Not Use Ordinary Least-squares Regression</p>
-</div>
-<div class="Warning-container">
-<p>Ordinary Least-squares regression is a classical linear model that is appropriately used when the following conditions are reasonably satisfied:</p>
-<ul>
-<li><p>The outcome variable is <strong>continuous</strong>. Examples include temperature, pressure differences, electrical voltages, monetary profits or losses, and net changes in blood pressure. The outcome should not be a count or binary variable.</p></li>
-<li><p>The <strong>conditional mean</strong> of the outcome can be reasonably represented as a linear combination of the regressors.</p></li>
-<li><p>The observations, and therefore the corresponding <strong>errors</strong>, are approximately independent. Whether this assumption is reasonable should be considered in the context of the study design.</p></li>
-<li><p>The variance of the <strong>errors</strong> is approximately constant across observations; this condition is known as <strong>homoscedasticity</strong>.</p></li>
-<li><p>For classical finite-sample statistical inference, we additionally assume that the <strong>errors are Normally distributed</strong>.</p></li>
-</ul>
-<p>Ordinary Least-squares regression may not be appropriate, or may require modification, in the following scenarios:</p>
-<ul>
-<li><p>The outcome variable is <strong>discrete</strong>, such as a count or binary response. For discrete outcomes, you can refer to the regression models found in the <a href="https://alexrod61.github.io/regression-cookbook/book/discrete-zone.html">“<em>discrete cuisine</em>”</a> of this book. For strictly positive continuous outcomes whose distribution is strongly right-skewed and whose variance changes with the mean, Gamma regression may be a more appropriate alternative (see <a href="04-gamma.html" class="quarto-xref"><span>Chapter 4</span></a>).</p></li>
-<li><p>The conditional mean has a strong <strong>non-linear relationship</strong> with the regressors that is not adequately represented by the linear model. Possible approaches include adding appropriate transformations or nonlinear terms, or using a generalized additive model (GAM), as introduced by <span class="citation" data-cites="hastie1986">Hastie and Tibshirani (<a href="references.html#ref-hastie1986" role="doc-biblioref">1986</a>)</span>. A useful resource on GAMs can be found in <span class="citation" data-cites="clark2022">Clark (<a href="references.html#ref-clark2022" role="doc-biblioref">2022</a>)</span>.</p></li>
-<li><p>The observations exhibit substantial <strong>dependence or correlation</strong>, such as repeated measurements or clustered observations. In such settings, a Linear Mixed-effects (LME) regression model may be more appropriate. A helpful illustrative resource on LME can be found in <span class="citation" data-cites="wu2009">Wu (<a href="references.html#ref-wu2009" role="doc-biblioref">2009</a>)</span>.</p></li>
-<li><p>The variance of the errors is not constant; this phenomenon is known as <strong>heteroscedasticity</strong>. Depending on the setting, possible approaches include Weighted Least-squares (WLS) regression or methods that adjust the estimated standard errors for heteroscedasticity. Insights on WLS are provided by <span class="citation" data-cites="dodge2008">Dodge (<a href="references.html#ref-dodge2008" role="doc-biblioref">2008</a>)</span>.</p></li>
-<li><p><strong>Outliers, high-leverage observations, or influential observations</strong> may substantially affect the fitted OLS model. These observations should first be investigated rather than automatically removed. In some settings, robust regression methods may also be considered <span class="citation" data-cites="rousseeuw1987">(<a href="references.html#ref-rousseeuw1987" role="doc-biblioref">Rousseeuw and Leroy 1987</a>)</span>.</p></li>
-</ul>
-</div>
-</div>
-<section id="introduction" class="level2" data-number="3.1"><h2 data-number="3.1" class="anchored" data-anchor-id="introduction">
-<span class="header-section-number">3.1</span> Introduction</h2>
-<p>In many data science problems, we are interested in understanding how a <strong>continuous outcome</strong> changes with respect to several other <strong>regressors (also known as independent or explanatory variables).</strong> For example, in a dataset about student finances, we may want to understand why some students have more money left over at the end of the month than others. Is it because they have a job? Is it because they receive a monthly allowance? Does housing situation matter? Do spending habits help explain differences in financial balance?</p>
-<p>These questions naturally lead us to regression modelling. Regression allows us to study the relationship <strong>between a response variable and one or more regressors.</strong> A useful feature of regression modelling is that it allows us to examine relationships while accounting for several variables at the same time. For example, students with jobs may also have higher monthly earnings, and students who receive financial support may differ from those who do not in other ways. Rather than looking at each variable separately a regression model allows us to estimate the association between each regressor and the response while holding the other regressors fixed.</p>
-<p>In this chapter, we use <strong>Ordinary Least Squares (OLS)</strong> regression, one of the most widely used methods for modelling a continuous response variable. We will use OLS to examine how several student characteristics are associated with financial balance, while introducing the main ideas behind fitting, interpreting, and evaluating a regression model.</p>
 </section><section id="what-is-ordinary-least-squares-ols" class="level2" data-number="3.2"><h2 data-number="3.2" class="anchored" data-anchor-id="what-is-ordinary-least-squares-ols">
 <span class="header-section-number">3.2</span> What is Ordinary Least Squares (OLS)?</h2>
 <p><strong>Ordinary Least Squares (OLS)</strong> is a fundamental method in regression analysis for estimating the relationship between a continuous response variable and one or more regressors. In simple linear regression, we can think of OLS as drawing the best-fitting straight line through a scatterplot of data points. Imagine plotting students’ net savings on a graph, where each point represents a student’s financial outcome. OLS finds the line that best represents the relationship between the regressor and the response by minimizing <strong>the sum of the squared differences between the observed and predicted values.</strong></p>
