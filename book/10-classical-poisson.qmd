@@ -164,6 +164,7 @@ def scrollable_table_html(data, **kwargs):
         + '</div>'
     )
 ```
+
 ## Introduction {#sec-classical-poisson-introduction}
 
 **Classical Poisson regression** is one of the standard starting points for modelling **count outcomes** (as shown in @fig-classical-poisson-regression). It belongs to the generalized linear model (GLM) family, but it uses a **Poisson random component** and a **log link function** instead of the Normal random component and identity link that appear in Ordinary Least-squares (OLS) regression. This allows the model to connect a set of regressors to the **expected count** while respecting the fact that fitted counts should not be negative.
@@ -483,6 +484,13 @@ crabs <- crabs_raw |>
   
 # Showing the full dataset
 crabs |> 
+  dplyr::rename(dplyr::any_of(c(
+    "Satellite count" = "satellites",
+    "Female crab width (cm)" = "width_cm",
+    "Female crab weight (kg)" = "weight_kg",
+    "Colour" = "color",
+    "Spine condition" = "spine"
+  ))) |>
   print_as_dt()
 ```
 
@@ -554,7 +562,14 @@ crabs = (
 # Showing the full dataset
 tmp <- py$crabs$to_dict(orient = "list")
 crabs_py <- as.data.frame(reticulate::py_to_r(tmp), check.names = FALSE)
-print_as_dt(crabs_py)
+print_as_dt(crabs_py |>
+  dplyr::rename(dplyr::any_of(c(
+    "Satellite count" = "satellites",
+    "Female crab width (cm)" = "width_cm",
+    "Female crab weight (kg)" = "weight_kg",
+    "Colour" = "color",
+    "Spine condition" = "spine"
+  ))))
 ```
 
 :::
@@ -1842,7 +1857,7 @@ In @sec-classical-poisson-eda, the EDA indicated that the response variable `sat
 
 ![Image by [*Manfred Steger*](https://pixabay.com/users/manfredsteger-1848497/?utm_source=link-attribution&utm_medium=referral&utm_campaign=image&utm_content=3699345) via [*Pixabay*](https://pixabay.com/vectors/pixel-cells-pixel-presentation-3704067/).](img/label.png){width="330"}
 
-Classical Poisson regression is a GLM with three parts:
+Recall from @sec-gamma-glm-framework that a GLM has three components. For Classical Poisson regression, these are:
 
 1. a **random component**, which describes the probability distribution of the response;
 2. a **systematic component**, which combines the regressors into a linear expression;
@@ -1865,7 +1880,7 @@ $$
 \end{gather*}
 $$
 
-On the other hand, for Poisson regression, we do not build the model by adding a separate error term to a linear expression. Instead, we model the **conditional distribution** of the count response directly. The response variable is random, and its conditional mean is a linear function of the regressors. This difference is the main reason why we sometimes find GLMs less familiar than OLS: the systematic component still looks linear, but it is no longer the conditional mean on the original response scale.
+On the other hand, for Poisson regression, we do not build the model by adding a separate error term to a linear expression. Instead, we model the **conditional distribution** of the count response directly. The response variable is random, and, under the log link, the logarithm of its conditional mean is a linear function of the regressors. This difference is the main reason why we sometimes find GLMs less familiar than OLS: the systematic component still looks linear, but it is no longer the conditional mean on the original response scale.
 
 ::: {.Heads-up}
 :::: {.Heads-up-header}
@@ -1950,7 +1965,7 @@ The Poisson distribution is named after the French mathematician **Siméon-Denis
 
 ![Portrait of Siméon-Denis Poisson [@maurin].](img/simeon-denis-poisson.jpg){width="300"}
 
-For a broader distributional view of the Classical Poisson model, see @sec-classical-poisson-distribution in the distribution appendix. That appendix presents the PMF, support, mean, and variance of the Classical Poisson distribution before we use it here as the random component of a regression model.
+For a broader distributional view of the Classical Poisson model, see @sec-classical-poisson-distribution in the distribution appendix. That appendix presents the PMF, support, mean, and variance of the Classical Poisson distribution before we use it here as the random component of a regression model. For the related waiting-time interpretation of a homogeneous Poisson process and its historical connection to telephone traffic, see @sec-gamma-shape-scale.
 ::::
 :::
 
@@ -4043,40 +4058,7 @@ The overdispersion and zero-count checks each focused on a specific feature of t
 
 Now, let us dig into **residual deviance**. This metric gives **a more global goodness-of-fit check**. Instead of focusing only on variance or zeros, it compares the likelihood of the fitted regression model with the likelihood of an idealized benchmark model that fits the observed responses as closely as possible. That benchmark is called the **saturated model**. In this chapter, we use residual deviance as another training-data diagnostic. It will help us ask whether the simple width-only Classical Poisson model is close enough to the observed training counts, relative to what would be possible under a perfect-fit benchmark.
 
-::: {#Definition-saturated-model .definition}
-:::: {.definition-header}
-Definition of saturated model
-::::
-:::: {.definition-container}
-A **saturated model** is a model that fits the observed data perfectly by using enough parameters to reproduce every observed response value exactly. The saturated model is usually not useful as a practical regression model. Instead, it serves as a theoretical benchmark. Residual deviance compares the fitted model we actually use with this perfect-fit benchmark.
-::::
-:::
-
-::: {#Definition-residual-deviance .definition}
-:::: {.definition-header}
-Definition of residual deviance
-::::
-:::: {.definition-container}
-The **residual deviance** of a fitted GLM measures how far the fitted regression model is from a saturated model, where the saturated model is the idealized benchmark that fits the observed responses perfectly.
-
-The residual deviance is defined as
-
-$$
-D
-=
-2
-\left[
-\ell_{\operatorname{saturated}}
--
-\ell_{\operatorname{fitted}}
-\right],
-$${#eq-residual-deviance}
-
-where $\ell_{\operatorname{saturated}}$ is the log-likelihood of the saturated model, and $\ell_{\operatorname{fitted}}$ is the log-likelihood of the fitted regression model.
-
-The factor of $2$ is included so that, under suitable regularity conditions, the residual deviance can often be compared to a Chi-squared reference distribution. In this sense, residual deviance plays a role similar to a discrepancy measure: smaller values indicate that the fitted model is closer to the saturated benchmark, while larger values indicate that the fitted model is much less likely than a model that reproduces the observed responses exactly.
-::::
-:::
+Recall the general **saturated model** and **residual deviance** definitions introduced in @sec-gamma-deviance. Because the Classical Poisson GLM has fixed unit dispersion ($\phi=1$), its unscaled and scaled residual deviances coincide. Thus, here @eq-residual-deviance is twice the difference between the saturated and fitted Poisson log-likelihoods.
 
 For Poisson regression, @eq-residual-deviance can be written as
 
@@ -6272,7 +6254,7 @@ These examples describe the **estimated coefficient interpretations** on the exp
 
 ![Image by [*Manfred Steger*](https://pixabay.com/users/manfredsteger-1848497/) via [*Pixabay*](https://pixabay.com/vectors/robotics-robot-programming-7438020/).](img/mice.png){width="625"}
 
-@tbl-classical-poisson-test-refit-log-scale-r includes **Wald statistics** and **$p$-values**. We now make explicit how those quantities are constructed in a Classical Poisson regression model. For a coefficient $\beta_j$, a common two-sided Wald test is
+Recall the general Wald framework developed in @sec-gamma-wald-inference. Here, the log link translates the coefficient-level hypotheses into hypotheses about expected-count ratios. @tbl-classical-poisson-test-refit-log-scale-r includes **Wald statistics** and **$p$-values**. We now make explicit how those quantities are constructed in a Classical Poisson regression model. For a coefficient $\beta_j$, a common two-sided Wald test is
 
 $$
 \begin{gather}
@@ -6293,7 +6275,7 @@ Therefore, on the expected-count scale, the null hypothesis corresponds to **no 
 The Wald statistic is
 
 $$
-z_j
+Z_j
 =
 \frac{
 \hat{\beta}_{j,\operatorname{MLE,obs}} - 0
@@ -6305,7 +6287,7 @@ $$
 Under the null hypothesis and suitable regularity conditions,
 
 $$
-z_j \mathrel{\dot{\sim}} \operatorname{Normal}(0,1).
+Z_j \mathrel{\dot{\sim}} \operatorname{Normal}(0,1).
 $$
 
 The two-sided Wald $p$-value is
@@ -7839,7 +7821,7 @@ Answer 10.27
 <details>
 <summary><strong>Click here to reveal the answer!</strong></summary>
 
-First, we load the dataset and display the first ten observations. We begin with the original column names and values. We will create labelled categorical variables in a later step.
+First, we load the dataset and display the first ten observations. The underlying data retain their original column names and values; only the displayed headers use descriptive labels. We will create labelled categorical variables in a later step.
 
 ::: {.panel-tabset}
 
@@ -7861,6 +7843,15 @@ doctor_visits_raw <- poisson_regression
 
 doctor_visits_raw |>
   slice_head(n = 10) |>
+  dplyr::rename(dplyr::any_of(c(
+    "Doctor visits" = "doctor_visits",
+    "Age (years)" = "age",
+    "Annual income (USD)" = "income",
+    "Education (years)" = "education_years",
+    "Married" = "married",
+    "Urban residence" = "urban",
+    "Health insurance" = "insurance"
+  ))) |>
   kable(align = rep("c", ncol(doctor_visits_raw)))
 ```
 
@@ -7891,7 +7882,15 @@ with tempfile.TemporaryDirectory() as temporary_directory:
 doctor_visits_raw = poisson_objects["poisson_regression"]
 
 classical_poisson_exercise_doctor_first_rows_py_html = (
-    scrollable_table_html(doctor_visits_raw.head(10)))
+    scrollable_table_html(doctor_visits_raw.head(10).rename(columns={
+        "doctor_visits": "Doctor visits",
+        "age": "Age (years)",
+        "income": "Annual income (USD)",
+        "education_years": "Education (years)",
+        "married": "Married",
+        "urban": "Urban residence",
+        "insurance": "Health insurance"
+    })))
 ```
 
 ```{r}
@@ -8254,6 +8253,15 @@ negative_income_observations <- doctor_visits_raw |>
   mutate(income = round(income, 2))
 
 negative_income_observations |>
+  dplyr::rename(dplyr::any_of(c(
+    "Doctor visits" = "doctor_visits",
+    "Age (years)" = "age",
+    "Annual income (USD)" = "income",
+    "Education (years)" = "education_years",
+    "Married" = "married",
+    "Urban residence" = "urban",
+    "Health insurance" = "insurance"
+  ))) |>
   kable(align = rep("c", ncol(negative_income_observations)))
 ```
 
@@ -8269,7 +8277,15 @@ negative_income_observations = (doctor_visits_raw.loc[doctor_visits_raw["income"
         }))
 
 classical_poisson_exercise_doctor_negative_income_py_html = (
-    scrollable_table_html(negative_income_observations))
+    scrollable_table_html(negative_income_observations.rename(columns={
+        "doctor_visits": "Doctor visits",
+        "age": "Age (years)",
+        "income": "Annual income (USD)",
+        "education_years": "Education (years)",
+        "married": "Married",
+        "urban": "Urban residence",
+        "insurance": "Health insurance"
+    })))
 ```
 
 ```{r}

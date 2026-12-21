@@ -199,6 +199,8 @@ mindmap
           )Chapter 8: <br/>Binary Logistic <br/>Regression(
             (Bernoulli <br/>Outcome Y)
 ```
+
+Regression analysis mind map depicting all modelling techniques explored so far in this book. Depending on the type of outcome $Y$, these techniques are split into two large zones: *discrete* and *continuous*.
 :::
 
 Throughout this chapter, we will sometimes use the shorter name **Logistic regression** to refer specifically to Binary Logistic regression, unless stated otherwise. The qualifier *binary* remains essential because logistic-regression ideas can be extended to responses with more than two categories, including nominal and ordinal outcomes. In this chapter, however, each observational unit contributes one binary response, and the event of interest is represented by $Y=1$ while the alternative outcome is represented by $Y=0$.
@@ -1300,6 +1302,17 @@ loan_default_raw <- Logistic_Regression
 # Showing the first 100 rows of the full dataset
 loan_default_raw |>
   slice_head(n = 100) |> 
+  dplyr::rename(dplyr::any_of(c(
+    "Defaulted" = "defaulted",
+    "Credit score" = "credit_score",
+    "Annual income (CAD)" = "income",
+    "Age (years)" = "age",
+    "Education (years)" = "education_years",
+    "Married" = "married",
+    "Owns home" = "owns_home",
+    "Successes" = "successes",
+    "Trials" = "trials"
+  ))) |>
   print_as_dt()
 ```
 
@@ -1325,7 +1338,18 @@ loan_default_raw = (
 # Showing the first 100 rows of the full dataset
 tmp <- py$loan_default_raw$head(100L)$to_dict(orient = "list")
 loan_default_raw_100 <- as.data.frame(reticulate::py_to_r(tmp), check.names = FALSE)
-print_as_dt(loan_default_raw_100)
+print_as_dt(loan_default_raw_100 |>
+  dplyr::rename(dplyr::any_of(c(
+    "Defaulted" = "defaulted",
+    "Credit score" = "credit_score",
+    "Annual income (CAD)" = "income",
+    "Age (years)" = "age",
+    "Education (years)" = "education_years",
+    "Married" = "married",
+    "Owns home" = "owns_home",
+    "Successes" = "successes",
+    "Trials" = "trials"
+  ))))
 ```
 
 :::
@@ -3128,7 +3152,7 @@ The EDA showed that default probability varies across several borrower character
 
 ![Image by [*Manfred Steger*](https://pixabay.com/users/manfredsteger-1848497/?utm_source=link-attribution&utm_medium=referral&utm_campaign=image&utm_content=3699345) via [*Pixabay*](https://pixabay.com/vectors/pixel-cells-pixel-presentation-3704067/).](img/label.png){width="330"}
 
-Binary Logistic regression is a **GLM** with the following three-part structure:
+Recall from @sec-gamma-glm-framework that a GLM has three components. For Binary Logistic regression, this structure consists of:
 
 1. a **random component**, which specifies the conditional probability distribution of the response;
 2. a **systematic component**, which combines the regressors through a linear predictor; and
@@ -12976,7 +13000,7 @@ The first five numerical columns in @tbl-binary-logistic-testing-refit-coefficie
 
 ### Wald Tests and Confidence Intervals {#sec-binary-logistic-wald-tests}
 
-For coefficient $\beta_k$, the coefficient-level two-sided Wald test is
+Recall from @sec-gamma-wald-inference how individual and joint Wald tests are constructed from an unrestricted estimator and its covariance matrix. Here we apply that framework to the log-odds coefficients and the polynomial income terms. For coefficient $\beta_k$, the coefficient-level two-sided Wald test is
 
 $$
 \begin{gather}
@@ -12993,7 +13017,7 @@ $$
 The corresponding Wald statistic is
 
 $$
-z_k
+Z_k
 =
 \frac{
 \widehat{\beta}_{k,\mathrm{test}}
@@ -13010,12 +13034,12 @@ $$
 Under $H_0$ and the usual **large-sample regularity conditions**,
 
 $$
-z_k
+Z_k
 \mathrel{\dot{\sim}}
 \operatorname{Normal}(0,1).
 $$
 
-Therfore, the two-sided $p$-value is
+Therefore, the two-sided $p$-value is
 
 $$
 p\text{-value}
@@ -16628,6 +16652,17 @@ student_performance_preview <- student_performance_raw |>
 #| warning: false
 
 student_performance_preview |>
+  dplyr::rename(dplyr::any_of(c(
+    "School" = "school",
+    "Study time (category code)" = "studytime",
+    "Past class failures" = "failures",
+    "School support" = "schoolsup",
+    "Paid classes" = "paid",
+    "Absences" = "absences",
+    "First-period grade (G1)" = "G1",
+    "Second-period grade (G2)" = "G2",
+    "Final grade (G3)" = "G3"
+  ))) |>
   kable(
     align = c("c", "c", "c", "c", "c", "c", "c", "c", "c")
   )
@@ -16657,7 +16692,17 @@ student_preview_variables = ["school", "studytime", "failures", "schoolsup", "pa
 student_performance_preview = (student_performance_raw[student_preview_variables].head(10))
 
 binary_logistic_exercise_student_first_rows_py_html = (
-    scrollable_table_html(student_performance_preview))
+    scrollable_table_html(student_performance_preview.rename(columns={
+        "school": "School",
+        "studytime": "Study time (category code)",
+        "failures": "Past class failures",
+        "schoolsup": "School support",
+        "paid": "Paid classes",
+        "absences": "Absences",
+        "G1": "First-period grade (G1)",
+        "G2": "Second-period grade (G2)",
+        "G3": "Final grade (G3)"
+    })))
 ```
 
 ```{r}
@@ -17425,6 +17470,7 @@ student_failures_summary <- student_training_data |>
   summarise(Students = n(), `Pass proportion` = mean(passed),.groups = "drop")
 
 student_failures_summary |>
+  dplyr::rename(dplyr::any_of(c("Past class failures" = "failures"))) |>
   kable(digits = 3, align = c("c", "c", "c"))
 ```
 
@@ -17490,6 +17536,7 @@ student_absence_summary <- student_training_data |>
   summarise(Students = n(), `Pass proportion` = mean(passed),.groups = "drop")
 
 student_absence_summary |>
+  dplyr::rename(dplyr::any_of(c("Absence range" = "absence_group"))) |>
   kable(digits = 3, align = c("c", "c", "c"))
 ```
 
@@ -17535,7 +17582,7 @@ student_failures_summary_display["Pass proportion"] = student_failures_summary_d
     "Pass proportion"].map(lambda value: f"{value:.3f}")
 
 binary_logistic_exercise_student_failures_py_html = (
-    scrollable_table_html(student_failures_summary_display))
+    scrollable_table_html(student_failures_summary_display.rename(columns={"failures": "Past class failures"})))
 ```
 
 ```{r}
@@ -17772,6 +17819,7 @@ student_study_time_summary <- student_training_data |>
   summarise(Students = n(), `Pass proportion` = mean(passed),.groups = "drop")
 
 student_study_time_summary |>
+  dplyr::rename(dplyr::any_of(c("Study time" = "study_time"))) |>
   kable(digits = 3, align = c("c", "c", "c"))
 ```
 
@@ -18320,6 +18368,14 @@ student_simple_coefficients <- tidy(student_simple_model) |>
   mutate(odds_ratio = exp(estimate))
 
 student_simple_coefficients |>
+  dplyr::rename(dplyr::any_of(c(
+    "Term" = "term",
+    "Estimate" = "estimate",
+    "Model-based SE" = "std.error",
+    "Wald z" = "statistic",
+    "p-value" = "p.value",
+    "Odds ratio" = "odds_ratio"
+  ))) |>
   kable(digits = 3, align = c("c", "c", "c", "c", "c", "c"))
 ```
 
@@ -18339,6 +18395,7 @@ student_simple_observed_fitted <- student_simple_gof_data |>
     `Mean fitted probability` = mean(fitted_probability),.groups = "drop")
 
 student_simple_observed_fitted |>
+  dplyr::rename(dplyr::any_of(c("Past class failures" = "failures"))) |>
   kable(digits = 3, align = c("c", "c", "c", "c"))
 ```
 
@@ -18377,10 +18434,16 @@ student_simple_observed_fitted_py_display = (student_simple_observed_fitted_py
         }).round(3))
 
 binary_logistic_exercise_student_simple_coefficients_py_html = (
-    scrollable_table_html(student_simple_coefficients_display))
+    scrollable_table_html(student_simple_coefficients_display.rename(columns={
+        "term": "Term",
+        "estimate": "Estimate",
+        "std_error": "Model-based SE",
+        "p_value": "p-value",
+        "odds_ratio": "Odds ratio"
+    })))
 
 binary_logistic_exercise_student_simple_observed_fitted_py_html = (
-    scrollable_table_html(student_simple_observed_fitted_py_display))
+    scrollable_table_html(student_simple_observed_fitted_py_display.rename(columns={"failures": "Past class failures"})))
 ```
 
 ```{r}
@@ -18485,6 +18548,7 @@ cat(sprintf(paste0("Converged: %s\n", "Minimum fitted probability: %.4f\n",
 #| warning: false
 
 student_simple_outcome_overlap |>
+  dplyr::rename(dplyr::any_of(c("Past class failures" = "failures", "Outcomes observed" = "Outcomes_observed"))) |>
   kable(align = c("c", "c"))
 ```
 
@@ -18508,7 +18572,7 @@ student_simple_stability_py_text = (f"Converged: {student_simple_model.converged
     f"All standard errors finite: " f"{np.isfinite(student_simple_model.bse).all()}")
 
 binary_logistic_exercise_student_simple_overlap_py_html = (
-    scrollable_table_html(student_simple_outcome_overlap))
+    scrollable_table_html(student_simple_outcome_overlap.rename(columns={"failures": "Past class failures"})))
 ```
 
 ```{r}
@@ -18784,6 +18848,13 @@ student_simple_top_influence <- student_simple_diagnostics |>
 #| warning: false
 
 student_failures_lrt |>
+  dplyr::rename(dplyr::any_of(c(
+    "Residual degrees of freedom" = "Resid. Df",
+    "Residual deviance" = "Resid. Dev",
+    "Degrees of freedom" = "Df",
+    "LR statistic" = "Deviance",
+    "p-value" = "Pr(>Chi)"
+  ))) |>
   kable(
     digits = 4
   )
@@ -18799,6 +18870,18 @@ Second, give the influence table the label that the prose already references:
 #| warning: false
 
 student_simple_top_influence |>
+  dplyr::rename(dplyr::any_of(c(
+    "Student ID" = "student_id",
+    "Passed" = "passed",
+    "Past class failures" = "failures",
+    "Absences" = "absences",
+    "Study time" = "study_time",
+    "Fitted probability" = "fitted_probability",
+    "Pearson residual" = "pearson_residual",
+    "Absolute Pearson residual" = "absolute_pearson_residual",
+    "Leverage" = "leverage",
+    "Cook's distance" = "cooks_distance"
+  ))) |>
   kable(
     digits = 3,
     align = c("c", "c", "c", "c", "c", "c", "c"
@@ -18859,10 +18942,21 @@ student_simple_top_influence = (student_simple_diagnostics
         ]].head(5).round(3))
 
 binary_logistic_exercise_student_failures_lrt_py_html = (
-    scrollable_table_html(student_failures_lrt_summary_py))
+    scrollable_table_html(student_failures_lrt_summary_py.rename(columns={"df": "Degrees of freedom"})))
 
 binary_logistic_exercise_student_simple_influence_py_html = (
-    scrollable_table_html(student_simple_top_influence))
+    scrollable_table_html(student_simple_top_influence.rename(columns={
+        "student_id": "Student ID",
+        "passed": "Passed",
+        "failures": "Past class failures",
+        "absences": "Absences",
+        "study_time": "Study time",
+        "fitted_probability": "Fitted probability",
+        "pearson_residual": "Pearson residual",
+        "absolute_pearson_residual": "Absolute Pearson residual",
+        "leverage": "Leverage",
+        "cooks_distance": "Cook's distance"
+    })))
 ```
 
 ```{r}
@@ -19109,6 +19203,7 @@ student_training_calibration <- student_extended_diagnostics |>
     `Observed pass proportion` = mean(passed),.groups = "drop")
 
 student_training_calibration |>
+  dplyr::rename(dplyr::any_of(c("Calibration group" = "calibration_group"))) |>
   kable(digits = 3, align = c("c", "c", "c", "c"))
 ```
 
@@ -19561,6 +19656,7 @@ cat(
 #| warning: false
 
 student_absences_lrt_summary |>
+  dplyr::rename(dplyr::any_of(c("Degrees of freedom" = "df"))) |>
   kable(
     digits = 4,
     align = c(
@@ -19577,6 +19673,18 @@ student_absences_lrt_summary |>
 #| warning: false
 
 student_refined_top_influence |>
+  dplyr::rename(dplyr::any_of(c(
+    "Student ID" = "student_id",
+    "Passed" = "passed",
+    "Past class failures" = "failures",
+    "Absences" = "absences",
+    "Study time" = "study_time",
+    "Fitted probability" = "fitted_probability",
+    "Pearson residual" = "pearson_residual",
+    "Absolute Pearson residual" = "absolute_pearson_residual",
+    "Leverage" = "leverage",
+    "Cook's distance" = "cooks_distance"
+  ))) |>
   kable(
     digits = 3,
     align = rep(
@@ -19593,6 +19701,18 @@ student_refined_top_influence |>
 #| warning: false
 
 student_refined_top_residuals |>
+  dplyr::rename(dplyr::any_of(c(
+    "Student ID" = "student_id",
+    "Passed" = "passed",
+    "Past class failures" = "failures",
+    "Absences" = "absences",
+    "Study time" = "study_time",
+    "Fitted probability" = "fitted_probability",
+    "Pearson residual" = "pearson_residual",
+    "Absolute Pearson residual" = "absolute_pearson_residual",
+    "Leverage" = "leverage",
+    "Cook's distance" = "cooks_distance"
+  ))) |>
   kable(
     digits = 3,
     align = rep(
@@ -19609,6 +19729,18 @@ student_refined_top_residuals |>
 #| warning: false
 
 student_refined_top_leverage |>
+  dplyr::rename(dplyr::any_of(c(
+    "Student ID" = "student_id",
+    "Passed" = "passed",
+    "Past class failures" = "failures",
+    "Absences" = "absences",
+    "Study time" = "study_time",
+    "Fitted probability" = "fitted_probability",
+    "Pearson residual" = "pearson_residual",
+    "Absolute Pearson residual" = "absolute_pearson_residual",
+    "Leverage" = "leverage",
+    "Cook's distance" = "cooks_distance"
+  ))) |>
   kable(
     digits = 3,
     align = rep(
@@ -19625,6 +19757,7 @@ student_refined_top_leverage |>
 #| warning: false
 
 student_refined_training_calibration |>
+  dplyr::rename(dplyr::any_of(c("Calibration group" = "calibration_group"))) |>
   kable(
     digits = 3,
     align = c(
@@ -19903,25 +20036,58 @@ student_refined_training_calibration_display = (
 
 binary_logistic_exercise_student_absences_lrt_py_html = (
     scrollable_table_html(
-        student_absences_lrt_summary_py
+        student_absences_lrt_summary_py.rename(columns={"df": "Degrees of freedom"})
     )
 )
 
 binary_logistic_exercise_student_refined_influence_py_html = (
     scrollable_table_html(
-        student_refined_top_influence
+        student_refined_top_influence.rename(columns={
+            "student_id": "Student ID",
+            "passed": "Passed",
+            "failures": "Past class failures",
+            "absences": "Absences",
+            "study_time": "Study time",
+            "fitted_probability": "Fitted probability",
+            "pearson_residual": "Pearson residual",
+            "absolute_pearson_residual": "Absolute Pearson residual",
+            "leverage": "Leverage",
+            "cooks_distance": "Cook's distance"
+        })
     )
 )
 
 binary_logistic_exercise_student_refined_residuals_py_html = (
     scrollable_table_html(
-        student_refined_top_residuals
+        student_refined_top_residuals.rename(columns={
+            "student_id": "Student ID",
+            "passed": "Passed",
+            "failures": "Past class failures",
+            "absences": "Absences",
+            "study_time": "Study time",
+            "fitted_probability": "Fitted probability",
+            "pearson_residual": "Pearson residual",
+            "absolute_pearson_residual": "Absolute Pearson residual",
+            "leverage": "Leverage",
+            "cooks_distance": "Cook's distance"
+        })
     )
 )
 
 binary_logistic_exercise_student_refined_leverage_py_html = (
     scrollable_table_html(
-        student_refined_top_leverage
+        student_refined_top_leverage.rename(columns={
+            "student_id": "Student ID",
+            "passed": "Passed",
+            "failures": "Past class failures",
+            "absences": "Absences",
+            "study_time": "Study time",
+            "fitted_probability": "Fitted probability",
+            "pearson_residual": "Pearson residual",
+            "absolute_pearson_residual": "Absolute Pearson residual",
+            "leverage": "Leverage",
+            "cooks_distance": "Cook's distance"
+        })
     )
 )
 
@@ -20437,7 +20603,7 @@ In @tbl-binary-logistic-exercise-student-final-inference-r, the exponentiated-co
 Also, note that the fixed testing-set refit converges, so we now use this prespecified refit for the final coefficient-level inferential analysis. Our primary inferential target remains $\beta_1$, the coefficient corresponding to $x_{i,1}$, the number of past class failures. Hence, for $x_{i,1}$, the **testing-set refit** gives an estimated log-odds coefficient of `r sprintf("%.3f", student_failures_estimate)`, with a model-based standard error of `r sprintf("%.3f", student_failures_standard_error)`. The resulting Wald statistic is `r sprintf("%.3f", student_failures_wald_z)`, with a corresponding $p$-value of `r ifelse(student_failures_p_value < 0.001, "<0.001", sprintf("%.3f", student_failures_p_value))`. Under the usual model-based Wald approximation, these results provide strong evidence against
 
 $$
-H_0:\beta_1=0.
+H_0\text{: }\beta_1=0.
 $$
 
 Exponentiating $\widehat{\beta}_1$ gives the estimated odds ratio
@@ -21029,6 +21195,7 @@ student_calibration_probability_at_half <- plogis(
 #| warning: false
 
 student_testing_calibration |>
+  dplyr::rename(dplyr::any_of(c("Calibration group" = "calibration_group"))) |>
   kable(
     digits = 3,
     align = c(
